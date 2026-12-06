@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONFIG_PATH = path.join(root, 'vite.config.js');
-const DIST_PATH = path.join(root, 'dist/search-engine-jump.user.js');
+const DIST_PATH = path.join(root, 'dist/search-engines-jumper.user.js');
 const VERSION_PATTERN = /(userscript:\s*\{[\s\S]*?version:\s*')([^']+)(')/;
 
 const argv = process.argv.slice(2);
@@ -53,7 +53,9 @@ function compareVersions(a, b) {
 
 function run(command, args, description) {
   console.log(`\n▶ ${description}`);
-  const result = spawnSync(command, args, { cwd: root, stdio: 'inherit' });
+  // Windows 下 spawn 不能直接执行 .cmd，需要交给 shell 解析
+  const shell = process.platform === 'win32' && command.endsWith('.cmd');
+  const result = spawnSync(command, args, { cwd: root, stdio: 'inherit', shell });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`${description} 失败 (退出码 ${result.status})`);
 }
@@ -91,7 +93,7 @@ const nextConfig = configSource.replace(
 try {
   writeFileSync(CONFIG_PATH, nextConfig);
 
-  const nub = process.platform === 'win32' ? 'nub.cmd' : 'nub';
+  const nub = process.platform === 'win32' ? 'nub.exe' : 'nub';
   run(nub, ['run', 'lint'], '代码检查 (nub run lint)');
   run(nub, ['run', 'test'], '单元测试 (nub run test)');
   run(nub, ['run', 'build'], '构建产物 (nub run build)');

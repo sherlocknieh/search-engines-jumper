@@ -49,8 +49,8 @@ describe('createDefaultConfig', () => {
     expect(config.selectionIcon).toBe(false);
     // 点击分类默认直接用第一个引擎搜索，展开面板便于换用其他引擎
     expect(config.clickCategoryJumpFirst).toBe(true);
-    // 默认隐藏指向当前站点的引擎
-    expect(config.hideCurrentSiteEngines).toBe(true);
+    // 默认不隐藏指向当前站点的引擎
+    expect(config.hideCurrentSiteEngines).toBe(false);
   });
 
   it('移动端默认显示在文字下方，桌面端默认在上方', () => {
@@ -120,14 +120,14 @@ describe('normalizeConfig', () => {
     );
   });
 
-  it('隐藏本站搜索的开关默认开启，显式关闭后保留', () => {
-    expect(normalizeConfig({}, defaults).hideCurrentSiteEngines).toBe(true);
-    expect(normalizeConfig({ hideCurrentSiteEngines: false }, defaults).hideCurrentSiteEngines).toBe(
-      false,
+  it('隐藏本站搜索的开关默认关闭，显式开启后保留', () => {
+    expect(normalizeConfig({}, defaults).hideCurrentSiteEngines).toBe(false);
+    expect(normalizeConfig({ hideCurrentSiteEngines: true }, defaults).hideCurrentSiteEngines).toBe(
+      true,
     );
     // 类型错误时回退默认值
     expect(normalizeConfig({ hideCurrentSiteEngines: 'yes' }, defaults).hideCurrentSiteEngines).toBe(
-      true,
+      false,
     );
   });
 
