@@ -15,7 +15,7 @@
 - 所有配置读写必须经过 `configSchema` / `configData`，避免多处解释不一致
 - 新增默认引擎：`src/data/engines.json`；新增站点适配：`src/data/sites/`
 - 内置分类（`common` / `actions` / `image`）不可删除，`isBuiltinCategory` 统一判断；
-  `common`（常用）缺失时由 `normalizeConfig` 补回并排在最前，默认留空由用户填链接，
+  `common`（常用）缺失时由 `normalizeConfig` 补回并排在「操作」之后，默认留空由用户填链接，
   其引擎在普通跳转条上直接平铺（`JumpBar.categories` 的 `flat` 标记），不套分类下拉；
   `image` 分类缺失时补回并插在「操作」之后，已有分类则保留用户拖拽出的排序；
   它始终视为显示、只出现在图片模式（`isBarCategoryVisible`）

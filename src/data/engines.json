@@ -8,8 +8,8 @@
   "defaultOpenTarget": "_blank",
   "center": false,
   "engineCategories": [
-    ["常用", "common", true],
     ["操作", "actions", true],
+    ["常用", "common", true],
     ["搜图", "image", true],
     ["搜索", "web", true],
     ["AI", "ai", true],

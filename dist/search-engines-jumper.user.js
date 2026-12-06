@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name            Search Engines Jumper
 // @namespace       https://github.com/sherlocknieh/
-// @version         2026.12.06.1928
+// @version         2026.12.06.2021
 // @author          sherlocknieh & MUTED64 & iqxin & 锐经 & NLF(初始作者)
 // @description     多引擎快捷跳转 + 划词搜索 + 右键搜图 + 链接标题复制
 // @description:en  Quick multi-engines jump, selection search, right-click image search, and link title copy.
@@ -5476,13 +5476,13 @@
 		center: false,
 		engineCategories: [
 			[
-				"常用",
-				"common",
+				"操作",
+				"actions",
 				true
 			],
 			[
-				"操作",
-				"actions",
+				"常用",
+				"common",
 				true
 			],
 			[
@@ -6229,7 +6229,8 @@
 			return;
 		}
 		const engines = rawList && Array.isArray(rawList["common"]) ? rawList[COMMON_CATEGORY_KEY].map(normalizeEngine).filter(Boolean) : (defaults.engineList["common"] || []).map((engine) => ({ ...engine }));
-		categories.unshift([
+		const actionsIndex = categories.findIndex(([, key]) => key === BUILTIN_CATEGORY_KEY);
+		categories.splice(actionsIndex >= 0 ? actionsIndex + 1 : 0, 0, [
 			defaultCategory?.[0] || "common",
 			COMMON_CATEGORY_KEY,
 			defaultCategory?.[2] ?? true

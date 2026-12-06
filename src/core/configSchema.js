@@ -224,8 +224,8 @@ function ensureImageCategory(categories, engineList) {
 
 /**
  * 保证「常用」分类存在：它是内置分类，条目直接平铺在跳转条上。
- * 默认留空，由用户添加自己的链接；旧配置缺少时补回并排在最前——
- * 常用条目本来就该在跳转条开头，用户仍可拖拽调整分类顺序。
+ * 默认留空，由用户添加自己的链接；旧配置缺少时补回并排在「操作」之后——
+ * 与默认分类顺序一致，用户仍可拖拽调整分类顺序。
  */
 function ensureCommonCategory(categories, engineList, rawList, defaults) {
   const defaultCategory = defaultConfig.engineCategories.find(
@@ -243,7 +243,8 @@ function ensureCommonCategory(categories, engineList, rawList, defaults) {
       ? rawList[COMMON_CATEGORY_KEY].map(normalizeEngine).filter(Boolean)
       : (defaults.engineList[COMMON_CATEGORY_KEY] || []).map((engine) => ({ ...engine }));
 
-  categories.unshift([
+  const actionsIndex = categories.findIndex(([, key]) => key === BUILTIN_CATEGORY_KEY);
+  categories.splice(actionsIndex >= 0 ? actionsIndex + 1 : 0, 0, [
     defaultCategory?.[0] || COMMON_CATEGORY_KEY,
     COMMON_CATEGORY_KEY,
     defaultCategory?.[2] ?? true,

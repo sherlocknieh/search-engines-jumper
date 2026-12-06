@@ -28,12 +28,12 @@ describe('createDefaultConfig', () => {
     expect(createDefaultConfig().engineList[key][0].name).toBe(originalName);
   });
 
-  it('包含全部选项与默认引擎，常用、操作与搜图分类置顶', () => {
+  it('包含全部选项与默认引擎，操作、常用与搜图分类置顶', () => {
     const config = createDefaultConfig();
     for (const key of OPTION_KEYS) expect(config).toHaveProperty(key);
     expect(Object.keys(config.engineList).length).toBeGreaterThan(0);
-    expect(config.engineCategories[0].slice(0, 2)).toEqual(['常用', 'common']);
-    expect(config.engineCategories[1].slice(0, 2)).toEqual(['操作', 'actions']);
+    expect(config.engineCategories[0].slice(0, 2)).toEqual(['操作', 'actions']);
+    expect(config.engineCategories[1].slice(0, 2)).toEqual(['常用', 'common']);
     expect(config.engineCategories[2].slice(0, 2)).toEqual(['搜图', 'image']);
     // 常用分类默认留空，由用户填写自己的链接
     expect(config.engineList.common).toEqual([]);
@@ -202,8 +202,8 @@ describe('normalizeConfig', () => {
       },
       defaults,
     );
-    expect(result.engineCategories[0].slice(0, 2)).toEqual(['常用', 'common']);
-    expect(result.engineCategories[1].slice(0, 2)).toEqual(['操作', 'actions']);
+    expect(result.engineCategories[0].slice(0, 2)).toEqual(['操作', 'actions']);
+    expect(result.engineCategories[1].slice(0, 2)).toEqual(['常用', 'common']);
     expect(result.engineCategories[2].slice(0, 2)).toEqual(['搜图', 'image']);
     expect(result.engineList.common).toEqual([]);
     expect(result.engineList.actions.map((engine) => engine.action)).toEqual([
@@ -375,10 +375,10 @@ describe('normalizeConfig', () => {
       },
       defaults,
     );
-    // 补回的常用分类排最前，搜图分类紧跟在「操作」之后
+    // 补回的常用分类紧跟在「操作」之后，搜图分类再紧随其后
     expect(result.engineCategories.slice(0, 4).map(([, key]) => key)).toEqual([
-      'common',
       'actions',
+      'common',
       'image',
       'web',
     ]);
@@ -396,7 +396,7 @@ describe('normalizeConfig', () => {
       },
       defaults,
     );
-    expect(result.engineCategories[0].slice(0, 2)).toEqual(['常用', 'common']);
+    expect(result.engineCategories[1].slice(0, 2)).toEqual(['常用', 'common']);
     expect(result.engineList.common).toEqual([
       { name: '常用站', url: 'https://a.test/?q=%s' },
     ]);
@@ -415,8 +415,8 @@ describe('normalizeConfig', () => {
       defaults,
     );
     expect(result.engineCategories.map(([, key]) => key)).toEqual([
-      'common',
       'actions',
+      'common',
       'web',
       'image',
     ]);
