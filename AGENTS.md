@@ -1,69 +1,150 @@
-# SearchEngineJump++ 项目索引
+---
+lint: ignore-links
+---
 
-面向后续改动的速查表：先看这里定位文件与子文档，再按需读源码，避免每次从头扫全仓库。
-结构变化时同步更新本文件与对应子文档。
+# SearchEngineJump++ 的 Agent 规则
 
-## 快速命令
+## 使用说明（自迭代协议）
 
-```bash
-nub run dev            # 调试（watch 构建自包含产物 + 本地服务，管理器直连拉取）
-                       # 安装的用户脚本叫 server:search-engine-jump，改完代码手动刷新
-nub run build          # 只重新构建 dist，不动版本号
-nub run lint           # ESLint
-nub run test           # Vitest（happy-dom，仅测 JS 模块，不编译 .vue）
-nub run release "feat: xxx" --push   # 每次提交即发布：升版本 → lint → test → build → commit → tag → push
+本文件由通用示例模板原样复制而来，占位符不是待填空，而是待办清单和弹窗触发点：
 
-# 版本号由 .dev/release.mjs 按系统时间生成，不要手改 vite.config.js
-```
+- `<...>` 与 `[待定]` 在会话中被读到时，按「全局规则」的 [询问]/[待定] 协议弹窗问用户，答案直接写回本文件对应处。
+- 每确认一处就填掉一处；未确认的保持原样留给后续会话，不要预填猜测内容，也不要删掉占位符。
+- 必须保留：`开发流程`（含自动检验前后的询问）、`实现约定 → 调试约定`、`自动记录`、`记忆落点`、`自动提交`。
+- 逐文件的职责、命令清单、站点特性等细节写在 `docs/`，本文件只放流程与约定；项目事实补齐后，本节可精简成一行指针。
 
-## 文档地图
+## 全局规则
 
-| 文档                                                          | 内容                                              |
-| ------------------------------------------------------------- | ------------------------------------------------- |
-| [运行与界面](docs/architecture/runtime.md)                    | 启动/挂载链路、Shadow DOM、样式注入、UI 状态      |
-| [设置与配置](docs/architecture/settings.md)                   | 配置形状、存储、设置面板 composable、跨标签页同步 |
-| [跳转与取词](docs/architecture/jump.md)                       | 选区取词、关键词来源、跳转执行、复制/剪切动作     |
-| [上下文操作](docs/architecture/context-actions.md)            | 长按/右键的图片搜图与链接操作、命中判定与浮层     |
-| [站点适配、链接解析与图标](docs/architecture/integrations.md) | 站点规则、`%s` 自动补全、favicon                  |
-| [测试](docs/guides/testing.md)                                | 测试索引与 Vitest 限制                            |
-| [约定与坑](docs/guides/pitfalls.md)                           | 浏览器行为、站点兼容性与项目约定里容易踩错的地方  |
+AGENTS.md 是必须遵守的项目规则文档。
+一份动态迭代文档, 随着开发者与 Agent 的对话不断更新; 每次对话中发现的新约定直接改写对应条目, 不留变更史。
 
-## 常见任务 → 先读哪些文件
+遇到标记了[询问]/[待定]的操作, 必须先弹出对话框询问用户:
 
-| 任务                          | 阅读顺序                                                                                                                     |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| 改启动/挂载、多实例、SPA 路由 | `docs/architecture/runtime.md` → `app/start.js` / `app/lifecycle.js`                                                         |
-| 改 Shadow DOM、样式、浮层定位 | `docs/architecture/runtime.md` → `core/shadowDom.js` / `core/csp.js` / `core/floatPlacement.js`                              |
-| 改跳转条外观/交互             | `JumpBar.vue` → `composables/useBarViewport` / `useScrollDrag` / `useStackSync` → `EngineCategory.vue`                       |
-| 改设置面板                    | `docs/architecture/settings.md` → `SettingPanel.vue` → `useSettings*` / `components/styles/*.css`                            |
-| 改配置格式/导入导出           | `docs/architecture/settings.md` → `core/configSchema.js` → `configData.js` → `useConfigIO.js` → `configMerge.js`             |
-| 改存储/同步                   | `docs/architecture/settings.md` → `core/storage.js` → `storageBackend.js` → `app/settingsSync.js`                            |
-| 改跳转/取词/复制              | `docs/architecture/jump.md` → `core/jump.js` → `core/selection.js` / `core/clipboard.js` → `JumpBar.getCurrentKeyword`       |
-| 改长按/右键操作               | `docs/architecture/context-actions.md` → `app/contextMenu.js` → `core/contextAction.js` → `imageSearch.js` / `linkAction.js` |
-| 加站点适配                    | `docs/architecture/integrations.md` → `data/sites/<站名>.js`（照抄 `bing.js`/`zhihu.js`）→ `core/applyRule.js`               |
-| 改引擎链接解析                | `docs/architecture/integrations.md` → `core/engineUrl.js` → `EngineEditDialog.vue` → `test/engineUrl.test.js`                |
-| 改图标获取                    | `docs/architecture/integrations.md` → `core/favicon.js` → `useEngineIcons` / `useEngineIconPreview`                          |
-| 改弹窗行为                    | `composables/useModalA11y.js` + 对应 `*Dialog.vue`                                                                           |
-| 发布                          | `.dev/release.mjs`；构建入口 `vite.config.js`（userscript 元数据在这里）                                                     |
+- [询问]操作可询问: "本次确定/本次取消/总是确定/总是取消/用户补充[...]" 之类的选项;
+- [待定]内容可询问: "自行扫描/用户补充[...]/本次忽略" 之类的选项;
 
-## 必须遵守的约定
+根据用户的选择和回应更新本文档内容后, 才能继续执行后续操作。
 
-- `%s` 是关键词占位符（可多次出现），不要做 URL 编码，否则替换逻辑失效
-- 所有配置读写必须经过 `configSchema` / `configData`，避免多处解释不一致
-- 内置分类（`common` / `actions` / `image`）不可删除，`isBuiltinCategory` 统一判断
-- 调试只有 `nub run dev`；版本号、`dist/` 产物由 `nub run release` 统一生成
-- 每次提交都必须发布新版：直接用 `nub run release "..." --push` 产生提交，不要先 `git commit` 再补发布
-- 复制页面文字必须用原生复制（划词快照 + `execCommand('copy')`），不要拿 `Selection.toString()` 当剪贴板内容
+- [询问]操作根据用户的选择, 修改为 [必须]/[跳过] (或维持 [询问])。
+- [待定]内容根据用户的选择, 修改为具体内容 (或维持 [待定])。
 
-更多浏览器行为与站点兼容性记录见 [约定与坑](docs/guides/pitfalls.md)。
+## 项目基本认知
+
+一句话介绍: 浏览器用户脚本，在搜索框旁注入多引擎跳转条，支持划词搜索、长按/右键图片与链接、以图搜图（Vue3 + Vite + vite-plugin-monkey）。
+
+详细介绍见: [README.md](README.md)
+
+源码目录:
+
+- `src/` | Vue3 + Vite 用户脚本源码
+- `test/` | Vitest（happy-dom，仅测 JS 模块，不编译 `.vue`）
+- `docs/` | 架构、指南与测试文档
+
+基本命令:
+
+- `nub install` | 安装依赖
+- `nub run dev` | 启动调试（watch 构建 + 本地服务）
+- `nub run build` | 构建产物（不改版本号）
+- `nub run lint` / `nub run test` | 质量门槛
+
+其余详细命令见: [开发文档](docs/README-dev.md)
+
+## 开发流程
+
+| 步骤 | 动作 |
+| --- | --- |
+| 需求 | 用户提出；只有截图、没有描述时 [询问] 补充完整 |
+| 定位 | 按[定位流程](#定位流程文档优先)先查文档再查代码，理解现状并给出方案；开头写「已查阅: <文档>; 结论: …」 |
+| 确认 | [询问]用户选择/确认/补充方案 |
+| 实现 | 按[实现约定](#实现约定)；代码、注释、调试分别按对应小节 |
+| 验证 | 只跑构建、测试、类型检查等静态或本地命令；用户脚本项目构建后自动注入已共享页面做只读检查 |
+| 真机 | [询问]后启动浏览器 / 打开站点 / 对已共享页面做 reload、写入类点击与输入 |
+| 检验 | 用户手动看效果；简单视觉变化由用户自己确认 |
+| 文档 | [询问]后更新对应架构文档（机制、根因）与实现要点 |
+| 提交 | 按[自动提交](#自动提交)；是否自动提交/发布以已确认规则为准，未确认时 [询问] |
+
+## 定位流程（文档优先）
+
+任何需求、缺陷或「为什么这样」的问题, 先走文档, 再打开代码; 目的是复用已有结论, 避免重复阅读。
+
+0. **读本文件**: 会话的第一条工具调用先读 `AGENTS.md`, 再开始任何检索; 不要在读完代码后才补读。
+1. **提词**: 从用户原话里取 1–3 个关键词(界面名、控件名、现象), 到[关键词索引](docs/keyword-index.md)搜索。
+2. **读文档**: 命中后先读索引指向的 logic/features 文档; 完全没命中就先读[代码地图](docs/architecture.md)与[编码约定](docs/rules.md)。
+3. **标注结论**: 回复或方案里先写「已查阅: <文档>; 结论: …」, 再列要改的文件。文档已覆盖的部分不再重复读代码; 只有文档缺细节、与代码不符、或需要确认行号时才打开源码。
+4. **补文档**: 文档缺失、过期, 或答案只存在于本轮阅读中时, 按[记忆落点](#记忆落点自动执行不需要用户提醒)在同一个任务里补齐并登记索引, 再改代码或提交。
+5. **留锚点**: 改动核心机制时, 在代码注释里写明对应文档路径, 让下一次的代码搜索也能回到文档。
+
+自检: 本轮的结论如果全部来自重新读代码、没有引用任何文档, 视为流程未执行; 要么找到对应文档, 要么本轮补齐。
+
+## 实现约定
+
+### 注释约定
+
+按 `writing-rules` 技能的注释规范执行；项目特有的界面命名与注释格式写在这里。
+
+### 代码约定
+
+- `%s` 是关键词占位符（可多次出现），不要做 URL 编码，否则替换逻辑失效。
+- 所有配置读写必须经过 `configSchema` / `configData`，避免多处解释不一致。
+- 内置分类（`common` / `actions` / `image`）不可删除，统一用 `isBuiltinCategory` 判断。
+- 复制页面文字必须用原生复制（划词快照 + `execCommand('copy')`），不要拿 `Selection.toString()` 当剪贴板内容。
+- 取最小完整集: 能改现有代码就不新增实体; 新增前说明为什么现有承载点不合适。
+- 同一功能只保留一处实现; 每条事实只在一处文档记录。
+
+### 调试约定
+
+- **不要自行启动浏览器进行调试，必须先问用户。**
+- 用户脚本项目已有共享的目标站点页面时，构建后自动把 `dist/*.user.js` 注入该页面做只读验证，注入本身无需询问；只检查按钮、菜单、控制台，reload 与插入/删除/发送等写操作仍须先问。
+- 改完代码只用构建、测试、类型检查、lint 等命令验证；除上面的自动注入外，启动浏览器、打开目标站点、对已共享页面做 reload / 点击 / 输入 / 截图等操作，都必须先弹窗询问。
+- 简单的视觉变化交给用户自己看，不主动接管用户的浏览器会话。
+- 本项目调试入口只有 `nub run dev`：产物在 `.dev/build/`，脚本管理器刷新页面时拉取，没有 HMR。
+- 用户同意调试后，按 [开发文档](docs/README-dev.md) 记录的方式操作；调试产物不覆盖要提交的产物。
+
+## 记忆落点（自动执行，不需要用户提醒）
+
+| 发生了什么 | 写到哪里 | 判据 |
+| --- | --- | --- |
+| 用户用现象描述界面 | `docs/keyword-index.md`（首次需要时创建） | 说法 → 文件 + 锚点 |
+| 新需求 | `docs/architecture/<域>.md` | 日期 / 需求 / 实现要点与文件 |
+| 机制与根因 | `docs/architecture/<域>.md` | 受影响的机制、根因与修正后的现状逻辑 |
+| 目录、命令、数据模型变化 | 本文件与 `docs/architecture/index.md` | 结构变化后立即同步 |
+| 架构取舍 | `docs/decisions/NNNN-<主题>.md`（首次需要时创建） | 背景 / 选项 / 结论 / 影响 |
+| 已知坑与规避方式 | `docs/guides/pitfalls.md` | 现象 / 原因 / 规避 |
+
+- 只记现状：行为改变直接改写原条目，不留历史变更；功能删减直接删掉对应描述。
+- 同一对象的新说法并入同一条「用户可能说」列，用 ` / ` 分隔，保持一份不重复的对照表。
+- 缺陷结论写进对应的架构文档，不写进 README 或测试文档；没有篇目就新建并在 [任务索引](docs/architecture/index.md) 登记。
+- 代码与文档在同一轮完成，不攒到以后。
 
 ## 自动记录
 
 - 每轮改动完成后，询问是否把获得的新信息、新状态写入文档。
+- 已在上面「记忆落点」列出的条目按该节自动写入，不重复询问。
 
 ## 自动提交
 
 - 仅 git 仓库适用；当前目录不是 git 仓库时跳过提交询问。
-- 每轮改动完成后弹窗询问是否提交。
-- 提交前确认会话外改动；有则先问用户如何处理（仅本轮 / 一起 / 分批）。
-- 仓库有发布脚本时走发布脚本，不先单独 `git commit`。
+- 提交: 默认每轮改动完成后弹窗询问是否提交; 用户要求自动提交时改为「每轮对话后自行提交（除非只有单处微小细节改动）」。
+- 版本号: 由 `.dev/release.mjs` 按系统时间生成 `YYYY.MM.DD.HHmm`，不要手改 `vite.config.js`。
+- 发布: 每次提交都必须发布，直接用 `nub run release "..." --push` 产生提交；发布脚本本身就是提交入口，不先单独 `git commit`。
+- 发现会话外改动时先弹框询问如何提交，选项必须包含「直接提交」；分不清归属时再问「仅本轮 / 一起 / 分批」。
+
+## 文档导航
+
+| 要知道什么 | 去哪里 |
+| --- | --- |
+| 目录地图、文件职责、入口生命周期 | [架构文档](docs/architecture/) |
+| 常见任务该读哪些文件 | [任务索引](docs/architecture/index.md) |
+| 用户对界面的说法 → 代码位置 | [关键词索引](docs/keyword-index.md)（首次需要时创建） |
+| 机制与链路（为什么这样写、约束、如何验证） | [架构文档](docs/architecture/) |
+| 按功能域记录当前实现 | [架构文档](docs/architecture/) |
+| 站点改版、环境坑、调试坑 | [约定与坑](docs/guides/pitfalls.md) |
+| 测试索引与 Vitest 限制 | [测试文档](docs/guides/testing.md) |
+| 开发环境、命令、版本号与发布 | [开发文档](docs/README-dev.md) |
+
+## 其它注意事项
+
+- **代码改动**：遵循仓库既有规范，取最小完整集。
+- **概念取舍**：先判断是同一件事的两种形态还是两件事，再决定统一还是分开；差异尽量落在数据、配置或适配器上。
+- **克制**：加代码前先想能不能让代码变少；每行都要有存在理由。
+- **UI**：能用图标就别用文字，能用系统功能就别自定义实现。

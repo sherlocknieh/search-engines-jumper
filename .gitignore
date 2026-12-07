@@ -1,3 +1,5 @@
 node_modules/
 .opencode
 .dev/build/
+.agents/skills/
+.github/copilot-instructions.md
