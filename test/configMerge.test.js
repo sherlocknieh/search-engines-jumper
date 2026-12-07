@@ -4,6 +4,7 @@ import {
   engineKey,
   engineUrlKey,
   mergeIntoCategories,
+  restoreFaviconCache,
   uniqueCategoryKey,
 } from '../src/core/configMerge.js';
 
@@ -99,6 +100,54 @@ describe('mergeIntoCategories', () => {
 
   it('无法识别时返回 null', () => {
     expect(mergeIntoCategories([], 'nope', createId)).toBeNull();
+  });
+});
+
+describe('restoreFaviconCache', () => {
+  it('按链接补回缺失的图标缓存，导入项自带的图标优先', () => {
+    const imported = {
+      engineList: {
+        web: [
+          { name: 'A', url: 'https://a.test' },
+          { name: 'A2', url: 'https://A.test/', faviconData: 'data:imported' },
+          { name: 'B', url: 'https://b.test' },
+        ],
+      },
+    };
+    const current = {
+      engineList: {
+        web: [{ name: 'A', url: 'https://a.test', faviconData: 'data:cached' }],
+      },
+    };
+
+    expect(restoreFaviconCache(imported, current)).toBe(1);
+    expect(imported.engineList.web[0].faviconData).toBe('data:cached');
+    expect(imported.engineList.web[1].faviconData).toBe('data:imported');
+    expect(imported.engineList.web[2].faviconData).toBeUndefined();
+  });
+
+  it('动作引擎按动作类型补回图标', () => {
+    const imported = { engineList: { actions: [{ name: '复制', action: 'copy' }] } };
+    const current = {
+      engineList: {
+        actions: [{ name: '复制', action: 'copy', faviconData: 'data:copy' }],
+      },
+    };
+
+    expect(restoreFaviconCache(imported, current)).toBe(1);
+    expect(imported.engineList.actions[0].faviconData).toBe('data:copy');
+  });
+
+  it('无缓存或数据不合法时不改动', () => {
+    const imported = {
+      engineList: { web: [null, { name: 'A', url: 'https://a.test' }] },
+    };
+    const current = { engineList: { web: [{ name: 'A', url: 'https://a.test' }] } };
+
+    expect(restoreFaviconCache(imported, current)).toBe(0);
+    expect(imported.engineList.web[1].faviconData).toBeUndefined();
+    expect(restoreFaviconCache({}, null)).toBe(0);
+    expect(restoreFaviconCache([], {})).toBe(0);
   });
 });
 

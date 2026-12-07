@@ -26,7 +26,7 @@ describe('useConfigIO', () => {
   const nextId = () => ++id;
   let settings;
 
-  function setup() {
+  function setup(current = { version: 'v1' }) {
     draft = createDraft();
     id = 10;
     settings = {
@@ -54,7 +54,7 @@ describe('useConfigIO', () => {
           ]),
         ),
       }),
-      getCurrent: () => ({ version: 'v1' }),
+      getCurrent: () => current,
       getSettings: () => settings,
       refreshDraft: onRefresh,
       cancelAutoSave: onCancel,
@@ -114,6 +114,37 @@ describe('useConfigIO', () => {
     expect(onChanged).toHaveBeenCalledTimes(1);
     expect(onSaved).toHaveBeenCalledTimes(1);
     expect(api.configOpen.value).toBe(false);
+  });
+
+  it('应用合并预览时保留已有条目的图标缓存', () => {
+    const { api } = setup({
+      version: 'v1',
+      engineCategories: [['搜索', 'web', true]],
+      engineList: {
+        web: [
+          {
+            name: 'A',
+            url: 'https://a.test',
+            favicon: 'https://a.test/f.ico',
+            faviconData: 'data:image/png;base64,AA==',
+          },
+        ],
+      },
+    });
+    const text = api.mergePreview(
+      JSON.stringify({
+        engineCategories: [['搜索', 'web', true]],
+        engineList: { web: [{ name: 'B', url: 'https://b.test' }] },
+      }),
+      true,
+    );
+    // 预览文本不含内嵌图标，应用时需从当前配置补回
+    expect(JSON.parse(text).engineList.web[0].faviconData).toBeUndefined();
+
+    api.applyConfig(text);
+    const applied = settings.applySettings.mock.calls[0][0];
+    expect(applied.engineList.web[0].faviconData).toBe('data:image/png;base64,AA==');
+    expect(applied.engineList.web[1]).toMatchObject({ name: 'B', url: 'https://b.test' });
   });
 
   it('保存失败时不标记已修改', () => {

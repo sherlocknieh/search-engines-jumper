@@ -29,3 +29,4 @@
 - `composables/useEngineIcons.js`：设置面板批量内嵌、保存后后台补图标
 - `composables/useEngineIconPreview.js`：编辑弹窗多来源并行预览/取消/上传/粘贴图片
 - `core/configSchema.js` 的 `configToText`：导出/预览时剔除 `faviconData`，只保留图标地址
+- `core/configMerge.js` 的 `restoreFaviconCache`：应用导入配置前按引擎身份补回本地已有缓存，避免清空图标

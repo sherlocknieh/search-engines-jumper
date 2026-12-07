@@ -3,7 +3,7 @@
  * 只新增内容，不删除也不覆盖现有引擎，便于从其他站点/用户导入备份。
  */
 import { readConfig } from './configSchema.js';
-import { normalizeEngineAction } from './configData.js';
+import { isPlainObject, normalizeEngineAction } from './configData.js';
 
 /**
  * 引擎去重键：忽略首尾空白、协议/域名大小写与末尾斜杠，
@@ -96,4 +96,44 @@ export function mergeIntoCategories(categories, imported, createId) {
   }
 
   return stats;
+}
+
+/** 配置里所有引擎数组；兼容只有 engineList、没有分类的导入文件 */
+function engineGroups(config) {
+  if (!isPlainObject(config) || !isPlainObject(config.engineList)) return [];
+  return Object.values(config.engineList).filter(Array.isArray);
+}
+
+/**
+ * 把当前配置里已有的内嵌图标补回待应用的配置。
+ *
+ * 导出/预览文本会剔除 faviconData（体积大），从文件或文本框应用配置时，
+ * 已有条目的缓存图标会随之丢失。应用前按引擎身份（动作/链接）匹配，
+ * 只补导入项缺失的 faviconData；导入项自带图标时以导入项为准。
+ * imported 会被原地修改。
+ * @returns {number} 补回的图标数量
+ */
+export function restoreFaviconCache(imported, current) {
+  const cache = new Map();
+  for (const engines of engineGroups(current)) {
+    for (const engine of engines) {
+      if (!isPlainObject(engine) || !engine.faviconData) continue;
+      const key = engineKey(engine);
+      // 同一链接在本地重复出现时保留第一个缓存
+      if (key && !cache.has(key)) cache.set(key, engine.faviconData);
+    }
+  }
+  if (!cache.size) return 0;
+
+  let restored = 0;
+  for (const engines of engineGroups(imported)) {
+    for (const engine of engines) {
+      if (!isPlainObject(engine) || engine.faviconData) continue;
+      const data = cache.get(engineKey(engine));
+      if (!data) continue;
+      engine.faviconData = data;
+      restored += 1;
+    }
+  }
+  return restored;
 }

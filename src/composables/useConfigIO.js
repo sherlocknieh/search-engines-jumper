@@ -5,7 +5,7 @@
  */
 import { computed, ref } from 'vue';
 import { configToText } from '../core/configSchema.js';
-import { mergeIntoCategories } from '../core/configMerge.js';
+import { mergeIntoCategories, restoreFaviconCache } from '../core/configMerge.js';
 import { showToast } from '../stores/ui.js';
 import { t } from '../assets/i18n.js';
 
@@ -129,6 +129,8 @@ export function useConfigIO({
   function applyConfig(text) {
     const parsed = parseConfigInput(text);
     if (!parsed) return;
+    // 导出/预览文本不含内嵌图标，应用前补回本地已有条目的缓存，避免导入把它们清空
+    restoreFaviconCache(parsed, getCurrent());
     cancelAutoSave();
     resetRemoteSynced();
     const backend = getSettings().applySettings(parsed);
