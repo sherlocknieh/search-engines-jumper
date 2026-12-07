@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name            Search Engines Jumper
 // @namespace       https://github.com/sherlocknieh/
-// @version         2026.12.07.2043
+// @version         2026.12.07.2047
 // @author          sherlocknieh & MUTED64 & iqxin & 锐经 & NLF(初始作者)
 // @description     多引擎快捷跳转 + 划词搜索 + 右键搜图 + 链接标题复制
 // @description:en  Quick multi-engines jump, selection search, right-click image search, and link title copy.
@@ -40,13 +40,13 @@
 		if (!no_symbols) __defProp(target, Symbol.toStringTag, { value: "Module" });
 		return target;
 	};
-	var _GM_addStyle = (() => typeof GM_addStyle != "undefined" ? GM_addStyle : void 0)();
-	var _GM_getValue = (() => typeof GM_getValue != "undefined" ? GM_getValue : void 0)();
-	var _GM_info = (() => typeof GM_info != "undefined" ? GM_info : void 0)();
-	var _GM_openInTab = (() => typeof GM_openInTab != "undefined" ? GM_openInTab : void 0)();
-	var _GM_registerMenuCommand = (() => typeof GM_registerMenuCommand != "undefined" ? GM_registerMenuCommand : void 0)();
-	var _GM_setValue = (() => typeof GM_setValue != "undefined" ? GM_setValue : void 0)();
-	var _GM_xmlhttpRequest = (() => typeof GM_xmlhttpRequest != "undefined" ? GM_xmlhttpRequest : void 0)();
+	var gmInfo = typeof GM_info === "undefined" ? void 0 : GM_info;
+	var gmAddStyle = typeof GM_addStyle === "undefined" ? void 0 : GM_addStyle;
+	var gmXmlhttpRequest = typeof GM_xmlhttpRequest === "undefined" ? void 0 : GM_xmlhttpRequest;
+	var gmOpenInTab = typeof GM_openInTab === "undefined" ? void 0 : GM_openInTab;
+	var gmRegisterMenuCommand = typeof GM_registerMenuCommand === "undefined" ? void 0 : GM_registerMenuCommand;
+	var gmGetValue = typeof GM_getValue === "undefined" ? void 0 : GM_getValue;
+	var gmSetValue = typeof GM_setValue === "undefined" ? void 0 : GM_setValue;
 	var LOCAL_PREFIX = "sej:storage:";
 	var TS_SUFFIX = ":updatedAt";
 	var PROBE_KEY = "sej:probe:" + Date.now();
@@ -190,7 +190,7 @@
 			backend = await probeBackend();
 			if (backend === "gm-async") await preloadAsync(keys);
 			if (backend === "gm-sync") for (const key of keys) try {
-				const value = _GM_getValue(key);
+				const value = gmGetValue(key);
 				if (isPresent(value)) remember(key, value);
 			} catch (e) {
 				console.warn("[SEJ] 读取 GM 存储失败", key, e);
@@ -202,7 +202,7 @@
 	}
 	function getValue$1(key, defaultValue) {
 		if (backend === "gm-sync") try {
-			const value = _GM_getValue(key);
+			const value = gmGetValue(key);
 			if (isPresent(value)) {
 				const plain = cloneValue(value);
 				remember(key, plain, true);
@@ -230,8 +230,8 @@
 		const plain = cloneValue(value);
 		let stored = "memory";
 		if (backend === "gm-sync") try {
-			_GM_setValue(key, plain);
-			_GM_setValue(key + TS_SUFFIX, updatedAt);
+			gmSetValue(key, plain);
+			gmSetValue(key + TS_SUFFIX, updatedAt);
 			stored = "gm";
 		} catch (e) {
 			console.warn("[SEJ] GM_setValue 失败，尝试 localStorage", e);
@@ -318,9 +318,9 @@
 				value = await gm["getValue"](key);
 				asyncLoaded.add(key);
 			} else if (backend === "gm-sync") {
-				if (typeof _GM_getValue === "function") stamp = _GM_getValue(key + TS_SUFFIX);
+				if (typeof gmGetValue === "function") stamp = gmGetValue(key + TS_SUFFIX);
 				if (isPresent(stamp) && lastKnownStamp.get(key) === stamp) return null;
-				value = _GM_getValue(key);
+				value = gmGetValue(key);
 			} else return null;
 			if (!isPresent(value)) return null;
 			if (isPresent(stamp)) lastKnownStamp.set(key, stamp);
@@ -4532,9 +4532,25 @@
 		} else if (isObject(setupResult)) instance.setupState = proxyRefs(setupResult);
 		finishComponentSetup(instance, isSSR);
 	}
+	var compile;
+	var installWithProxy;
 	function finishComponentSetup(instance, isSSR, skipOptions) {
 		const Component = instance.type;
-		if (!instance.render) instance.render = Component.render || NOOP;
+		if (!instance.render) {
+			if (!isSSR && compile && !Component.render) {
+				const template = Component.template || resolveMergedOptions(instance).template;
+				if (template) {
+					const { isCustomElement, compilerOptions } = instance.appContext.config;
+					const { delimiters, compilerOptions: componentCompilerOptions } = Component;
+					Component.render = compile(template, extend(extend({
+						isCustomElement,
+						delimiters
+					}, compilerOptions), componentCompilerOptions));
+				}
+			}
+			instance.render = Component.render || NOOP;
+			if (installWithProxy) installWithProxy(instance);
+		}
 		{
 			const reset = setCurrentInstance(instance);
 			pauseTracking();
@@ -6360,8 +6376,8 @@
 	}
 	function printBanner() {
 		try {
-			const name = _GM_info?.script?.name;
-			const version = _GM_info?.script?.version;
+			const name = gmInfo?.script?.name;
+			const version = gmInfo?.script?.version;
 			if (!name) return;
 			console.info(`\n%c ${name} v${version} \n%c 问题反馈(GitHub):\t\thttps://github.com/MUTED64/SearchEngineJumpPlus/issues/new\t\t\t\t\t\t\t\n%c 问题反馈(GreasyFork):\thttps://greasyfork.org/scripts/454280-searchenginejumpplus-搜索引擎快捷跳转/feedback\t\n`, "color:#eee;background:#444;padding:6px 0;border-radius:6px 6px 0 0;", "color:#444;background:#eee;padding:6px 0;border-radius:0 6px 0 0", "color:#444;background:#eee;padding:6px 0;border-radius:0 0 6px 6px;");
 		} catch (e) {}
@@ -6683,8 +6699,8 @@
 	var pageStyleEl = null;
 	function addPageStyle(cssText) {
 		if (!cssText) return;
-		if (typeof _GM_addStyle === "function") try {
-			_GM_addStyle(cssText);
+		if (typeof gmAddStyle === "function") try {
+			gmAddStyle(cssText);
 			return;
 		} catch (e) {
 			console.warn("[SEJ] GM_addStyle 注入失败，回退到 <style>", e);
@@ -7585,7 +7601,7 @@
 	function openInNewTab(url, active = true) {
 		if (!url) return false;
 		try {
-			_GM_openInTab(url, {
+			gmOpenInTab(url, {
 				active,
 				insert: true,
 				setParent: true
@@ -7593,7 +7609,7 @@
 			return true;
 		} catch (e) {
 			try {
-				_GM_openInTab(url);
+				gmOpenInTab(url);
 				return true;
 			} catch (err) {
 				console.warn("[SEJ] GM_openInTab 打开失败，回退到页面内跳转", err);
@@ -8511,7 +8527,7 @@
 		}
 	}
 	function getRequestFn() {
-		if (typeof _GM_xmlhttpRequest === "function") return _GM_xmlhttpRequest;
+		if (typeof gmXmlhttpRequest === "function") return gmXmlhttpRequest;
 		const gm = typeof globalThis !== "undefined" ? globalThis.GM : void 0;
 		if (gm && typeof gm["xmlHttpRequest"] === "function") return gm["xmlHttpRequest"].bind(gm);
 		return null;
@@ -8703,9 +8719,9 @@
 						class: "sej-engine-icon",
 						src: iconSrc.value,
 						alt: ""
-					}, null, 8, _hoisted_2$9)) : __props.compact ? (openBlock(), createElementBlock("span", _hoisted_3$9, toDisplayString(glyph.value), 1)) : createCommentVNode("", true),
-					!__props.compact ? (openBlock(), createElementBlock("span", _hoisted_4$9, toDisplayString(label.value), 1)) : createCommentVNode("", true),
-					inlineTip.value ? (openBlock(), createElementBlock("span", _hoisted_5$9, toDisplayString(inlineTip.value), 1)) : createCommentVNode("", true)
+					}, null, 8, _hoisted_2$9)) : __props.compact ? (openBlock(), createElementBlock("span", _hoisted_3$9, toDisplayString(glyph.value), 1)) : createCommentVNode("v-if", true),
+					!__props.compact ? (openBlock(), createElementBlock("span", _hoisted_4$9, toDisplayString(label.value), 1)) : createCommentVNode("v-if", true),
+					inlineTip.value ? (openBlock(), createElementBlock("span", _hoisted_5$9, toDisplayString(inlineTip.value), 1)) : createCommentVNode("v-if", true)
 				], 40, _hoisted_1$10);
 			};
 		}
@@ -8818,7 +8834,6 @@
 	};
 	var _hoisted_4$8 = ["src"];
 	var _hoisted_5$8 = {
-		key: 2,
 		class: "sej-category-glyph",
 		"aria-hidden": "true"
 	};
@@ -9200,16 +9215,20 @@
 					onBlur: hideTriggerTip,
 					onClick: withModifiers(onTriggerClick, ["prevent", "stop"]),
 					onKeydown: [withKeys(withModifiers(onTriggerKeydown, ["prevent"]), ["enter"]), withKeys(withModifiers(onTriggerKeydown, ["prevent"]), ["space"])]
-				}, [iconVisible.value ? (openBlock(), createElementBlock("span", _hoisted_2$8, [pinned.value ? (openBlock(), createElementBlock("svg", _hoisted_3$8, [..._cache[2] || (_cache[2] = [
-					createBaseVNode("path", { d: "M6.5 4h11" }, null, -1),
-					createBaseVNode("path", { d: "M9 4v6.5L6.5 13v2h11v-2L15 10.5V4" }, null, -1),
-					createBaseVNode("path", { d: "M12 15v4.5" }, null, -1)
-				])])) : firstIconSrc.value ? (openBlock(), createElementBlock("img", {
-					key: 1,
-					class: "sej-category-icon-img",
-					src: firstIconSrc.value,
-					alt: ""
-				}, null, 8, _hoisted_4$8)) : __props.compact ? (openBlock(), createElementBlock("span", _hoisted_5$8, toDisplayString(glyph.value), 1)) : createCommentVNode("", true)])) : createCommentVNode("", true), !__props.compact ? (openBlock(), createElementBlock("span", _hoisted_6$6, toDisplayString(__props.name), 1)) : createCommentVNode("", true)], 46, _hoisted_1$9), (openBlock(), createBlock(Teleport, { to: unref(dropRoot) }, [createBaseVNode("div", {
+				}, [
+					createCommentVNode(" 固定 16×16 的图标槽，保证所有分类的文字起点一致；分类无图标时也保留占位 "),
+					iconVisible.value ? (openBlock(), createElementBlock("span", _hoisted_2$8, [createCommentVNode(" 已固定展开时用图钉替代引擎图标，标明点击会收起列表 "), pinned.value ? (openBlock(), createElementBlock("svg", _hoisted_3$8, [..._cache[2] || (_cache[2] = [
+						createBaseVNode("path", { d: "M6.5 4h11" }, null, -1),
+						createBaseVNode("path", { d: "M9 4v6.5L6.5 13v2h11v-2L15 10.5V4" }, null, -1),
+						createBaseVNode("path", { d: "M12 15v4.5" }, null, -1)
+					])])) : firstIconSrc.value ? (openBlock(), createElementBlock("img", {
+						key: 1,
+						class: "sej-category-icon-img",
+						src: firstIconSrc.value,
+						alt: ""
+					}, null, 8, _hoisted_4$8)) : __props.compact ? (openBlock(), createElementBlock(Fragment, { key: 2 }, [createCommentVNode(" 紧凑模式没有引擎图标时用分类名首字兜底 "), createBaseVNode("span", _hoisted_5$8, toDisplayString(glyph.value), 1)], 2112)) : createCommentVNode("v-if", true)])) : createCommentVNode("v-if", true),
+					!__props.compact ? (openBlock(), createElementBlock("span", _hoisted_6$6, toDisplayString(__props.name), 1)) : createCommentVNode("v-if", true)
+				], 46, _hoisted_1$9), (openBlock(), createBlock(Teleport, { to: unref(dropRoot) }, [createBaseVNode("div", {
 					ref_key: "listEl",
 					ref: listEl,
 					class: normalizeClass(["sej-drop-list", { "sej-drop-list-anchored": anchorMode.value }]),
@@ -9253,7 +9272,7 @@
 					createBaseVNode("path", { d: "M6.5 3H4.3A1.3 1.3 0 0 0 3 4.3v7.4A1.3 1.3 0 0 0 4.3 13h7.4a1.3 1.3 0 0 0 1.3-1.3V9.5" }),
 					createBaseVNode("path", { d: "M9.6 2.6h3.8v3.8" }),
 					createBaseVNode("path", { d: "M13.4 2.6 8.6 7.4" })
-				])], -1)), createBaseVNode("span", _hoisted_8$4, toDisplayString(unref(t)("jump.searchAll")), 1)], 40, _hoisted_7$5)) : createCommentVNode("", true)], 38)], 8, ["to"]))], 32);
+				])], -1)), createBaseVNode("span", _hoisted_8$4, toDisplayString(unref(t)("jump.searchAll")), 1)], 40, _hoisted_7$5)) : createCommentVNode("v-if", true)], 38)], 8, ["to"]))], 32);
 			};
 		}
 	};
@@ -9334,7 +9353,7 @@
 					class: "sej-hover-tip",
 					role: "tooltip",
 					style: normalizeStyle(position.value)
-				}, toDisplayString(unref(tip).text), 5)) : createCommentVNode("", true)], 8, ["to"]);
+				}, toDisplayString(unref(tip).text), 5)) : createCommentVNode("v-if", true)], 8, ["to"]);
 			};
 		}
 	};
@@ -10128,6 +10147,7 @@
 					style: normalizeStyle(barStyle.value),
 					onTransitionend: onBarTransitionEnd
 				}, [
+					createCommentVNode(" 图标模式：收起时只露出这个触发图标，指针停靠或聚焦时展开整条 "),
 					iconMode.value ? (openBlock(), createElementBlock("button", {
 						key: 0,
 						type: "button",
@@ -10139,7 +10159,8 @@
 						onClick: withModifiers(onIconTriggerClick, ["stop"]),
 						onFocus: _cache[0] || (_cache[0] = ($event) => setIconExpanded(true)),
 						innerHTML: unref(icon_default)
-					}, null, 40, _hoisted_2$7)) : createCommentVNode("", true),
+					}, null, 40, _hoisted_2$7)) : createCommentVNode("v-if", true),
+					createCommentVNode(" 图标模式：展开后图标让位，设置按钮收在末尾，与搜索条右端圆角贴合 "),
 					createBaseVNode("div", {
 						class: "sej-scroll-viewport",
 						onWheel: onBarWheel
@@ -10153,7 +10174,7 @@
 							onDragstart: _cache[2] || (_cache[2] = withModifiers(() => {}, ["prevent"])),
 							onScrollPassive: _cache[3] || (_cache[3] = (...args) => unref(updateScrollHints) && unref(updateScrollHints)(...args))
 						}, [(openBlock(true), createElementBlock(Fragment, null, renderList(categories.value, (category) => {
-							return openBlock(), createElementBlock(Fragment, { key: category.key }, [category.flat ? (openBlock(true), createElementBlock(Fragment, { key: 0 }, renderList(category.engines, (engine) => {
+							return openBlock(), createElementBlock(Fragment, { key: category.key }, [createCommentVNode(" 常用分类：引擎直接平铺在条上，不显示分类触发项与下拉面板 "), category.flat ? (openBlock(true), createElementBlock(Fragment, { key: 0 }, renderList(category.engines, (engine) => {
 								return openBlock(), createBlock(_sfc_main$13, {
 									key: engine.url + engine.name,
 									engine,
@@ -10165,7 +10186,7 @@
 									"compact",
 									"hint"
 								]);
-							}), 128)) : unref(inlineStyleBlocked) ? (openBlock(), createElementBlock(Fragment, { key: 1 }, [!compactBar.value ? (openBlock(), createElementBlock("span", _hoisted_3$7, toDisplayString(category.name), 1)) : createCommentVNode("", true), (openBlock(true), createElementBlock(Fragment, null, renderList(category.engines, (engine) => {
+							}), 128)) : unref(inlineStyleBlocked) ? (openBlock(), createElementBlock(Fragment, { key: 1 }, [!compactBar.value ? (openBlock(), createElementBlock("span", _hoisted_3$7, toDisplayString(category.name), 1)) : createCommentVNode("v-if", true), (openBlock(true), createElementBlock(Fragment, null, renderList(category.engines, (engine) => {
 								return openBlock(), createBlock(_sfc_main$13, {
 									key: engine.url + engine.name,
 									engine,
@@ -10211,8 +10232,9 @@
 						}, null, 8, _hoisted_5$7)
 					], 32),
 					createVNode(_sfc_main$10),
+					createCommentVNode(" 引擎/分类条目的自绘悬停提示：Teleport 到宿主容器，不受跳转条 overflow 裁切 "),
 					createVNode(_sfc_main$11)
-				], 46, _hoisted_1$7)) : createCommentVNode("", true);
+				], 46, _hoisted_1$7)) : createCommentVNode("v-if", true);
 			};
 		}
 	};
@@ -11855,50 +11877,43 @@
 		"onKeydown"
 	];
 	var _hoisted_18$1 = ["src"];
-	var _hoisted_19$1 = {
-		key: 1,
-		class: "sej-preview-dot"
-	};
-	var _hoisted_20$1 = ["href"];
-	var _hoisted_21$1 = {
+	var _hoisted_19$1 = ["href"];
+	var _hoisted_20$1 = {
 		key: 2,
 		class: "sej-preview-size"
 	};
-	var _hoisted_22$1 = {
+	var _hoisted_21$1 = {
 		key: 3,
 		class: "sej-preview-state"
 	};
-	var _hoisted_23$1 = ["title"];
-	var _hoisted_24 = {
-		key: 5,
-		class: "sej-preview-state"
-	};
-	var _hoisted_25 = ["href"];
-	var _hoisted_26 = {
+	var _hoisted_22$1 = ["title"];
+	var _hoisted_23$1 = { class: "sej-preview-state" };
+	var _hoisted_24 = ["href"];
+	var _hoisted_25 = {
 		key: 4,
 		class: "sej-field"
 	};
-	var _hoisted_27 = {
+	var _hoisted_26 = {
 		key: 0,
 		class: "sej-icon-size"
 	};
-	var _hoisted_28 = { class: "sej-data-line" };
-	var _hoisted_29 = ["placeholder", "disabled"];
-	var _hoisted_30 = ["disabled", "title"];
-	var _hoisted_31 = ["src"];
-	var _hoisted_32 = {
+	var _hoisted_27 = { class: "sej-data-line" };
+	var _hoisted_28 = ["placeholder", "disabled"];
+	var _hoisted_29 = ["disabled", "title"];
+	var _hoisted_30 = ["src"];
+	var _hoisted_31 = {
 		key: 5,
 		class: "sej-field"
 	};
-	var _hoisted_33 = ["disabled"];
-	var _hoisted_34 = ["title"];
-	var _hoisted_35 = { value: "_blank" };
-	var _hoisted_36 = { value: "_background" };
-	var _hoisted_37 = { value: "_self" };
-	var _hoisted_38 = { class: "sej-dialog-actions" };
+	var _hoisted_32 = ["disabled"];
+	var _hoisted_33 = ["title"];
+	var _hoisted_34 = { value: "_blank" };
+	var _hoisted_35 = { value: "_background" };
+	var _hoisted_36 = { value: "_self" };
+	var _hoisted_37 = { class: "sej-dialog-actions" };
+	var _hoisted_38 = ["disabled"];
 	var _hoisted_39 = ["disabled"];
 	var _hoisted_40 = ["disabled"];
-	var _hoisted_41 = ["disabled"];
 	var ICON_SELECT = "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m8 12 3 3 5-6\"/></svg>";
 	var _sfc_main$8 = {
 		__name: "EngineEditDialog",
@@ -12028,7 +12043,7 @@
 				});
 			}
 			return (_ctx, _cache) => {
-				return openBlock(), createElementBlock("div", {
+				return openBlock(), createElementBlock(Fragment, null, [createCommentVNode(" 引擎编辑弹窗 "), createBaseVNode("div", {
 					id: "newSearchBox",
 					ref_key: "rootEl",
 					ref: rootEl,
@@ -12036,21 +12051,33 @@
 					"aria-modal": "true",
 					"aria-labelledby": "sej-engine-title"
 				}, [
+					createCommentVNode(" 弹窗标题：编辑动作条目时说明这是操作而不是搜索引擎 "),
 					createBaseVNode("div", _hoisted_1$6, toDisplayString(dialogTitle.value), 1),
-					!unref(initialAction) ? (openBlock(), createElementBlock("label", _hoisted_2$6, [createBaseVNode("span", null, toDisplayString(unref(t)("engine.url")), 1), withDirectives(createBaseVNode("input", {
-						ref_key: "urlInput",
-						ref: urlInput,
-						"onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => form.url = $event),
-						placeholder: unref(t)("common.required"),
-						disabled: __props.busy,
-						onBlur: applySearchTemplate
-					}, null, 40, _hoisted_3$6), [[vModelText, form.url]])])) : createCommentVNode("", true),
-					createBaseVNode("label", _hoisted_4$6, [createBaseVNode("span", null, toDisplayString(unref(t)("engine.name")), 1), withDirectives(createBaseVNode("input", {
-						"onUpdate:modelValue": _cache[1] || (_cache[1] = ($event) => form.name = $event),
-						placeholder: unref(t)("common.required"),
-						disabled: __props.busy,
-						onInput: markTitleEdited
-					}, null, 40, _hoisted_5$6), [[vModelText, form.name]])]),
+					createCommentVNode(" 引擎链接 "),
+					!unref(initialAction) ? (openBlock(), createElementBlock("label", _hoisted_2$6, [
+						createBaseVNode("span", null, toDisplayString(unref(t)("engine.url")), 1),
+						createCommentVNode(" 链接输入框：联动标题/图标，失焦时才把关键词替换成 %s "),
+						withDirectives(createBaseVNode("input", {
+							ref_key: "urlInput",
+							ref: urlInput,
+							"onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => form.url = $event),
+							placeholder: unref(t)("common.required"),
+							disabled: __props.busy,
+							onBlur: applySearchTemplate
+						}, null, 40, _hoisted_3$6), [[vModelText, form.url]])
+					])) : createCommentVNode("v-if", true),
+					createCommentVNode(" 引擎名称 "),
+					createBaseVNode("label", _hoisted_4$6, [
+						createBaseVNode("span", null, toDisplayString(unref(t)("engine.name")), 1),
+						createCommentVNode(" 名称输入框：手动修改后不再随链接自动填充 "),
+						withDirectives(createBaseVNode("input", {
+							"onUpdate:modelValue": _cache[1] || (_cache[1] = ($event) => form.name = $event),
+							placeholder: unref(t)("common.required"),
+							disabled: __props.busy,
+							onInput: markTitleEdited
+						}, null, 40, _hoisted_5$6), [[vModelText, form.name]])
+					]),
+					createCommentVNode(" 动作条目：触发条件可在下拉里勾选，勾选的场景才会出现 "),
 					unref(initialAction) ? (openBlock(), createElementBlock("div", {
 						key: 1,
 						ref_key: "triggerField",
@@ -12067,6 +12094,7 @@
 							class: "sej-trigger-caret",
 							"aria-hidden": "true"
 						}, "▾", -1))], 8, _hoisted_6$5),
+						createCommentVNode(" 多选下拉：勾选/取消即开关该操作在对应场景下是否出现 "),
 						triggersOpen.value ? (openBlock(), createElementBlock("div", _hoisted_8$3, [(openBlock(true), createElementBlock(Fragment, null, renderList(unref(triggerOptions), (id) => {
 							return openBlock(), createElementBlock("label", {
 								key: id,
@@ -12076,89 +12104,117 @@
 								checked: form.triggers.includes(id),
 								onChange: ($event) => toggleTrigger(id, $event.target.checked)
 							}, null, 40, _hoisted_9$3), createBaseVNode("span", null, toDisplayString(unref(t)(unref(TRIGGER_KEYS)[id])), 1)]);
-						}), 128))])) : createCommentVNode("", true)
-					], 512)) : createCommentVNode("", true),
+						}), 128))])) : createCommentVNode("v-if", true)
+					], 512)) : createCommentVNode("v-if", true),
+					createCommentVNode(" 操作：动作定义里的行为说明，只读 "),
 					unref(initialAction) ? (openBlock(), createElementBlock("div", _hoisted_10$3, [createBaseVNode("span", null, toDisplayString(unref(t)("engine.actionEffect")), 1), createBaseVNode("input", {
 						value: actionEffect.value,
 						readonly: "",
 						tabindex: "-1"
-					}, null, 8, _hoisted_11$3)])) : createCommentVNode("", true),
+					}, null, 8, _hoisted_11$3)])) : createCommentVNode("v-if", true),
+					createCommentVNode(" 图标地址 "),
 					!unref(initialAction) ? (openBlock(), createElementBlock("div", _hoisted_12$2, [
 						createBaseVNode("span", null, toDisplayString(unref(t)("engine.iconSrc")), 1),
-						createBaseVNode("div", _hoisted_13$2, [withDirectives(createBaseVNode("input", {
-							"onUpdate:modelValue": _cache[3] || (_cache[3] = ($event) => form.favicon = $event),
-							placeholder: unref(t)("common.optional"),
-							disabled: __props.busy,
-							onInput: markFaviconEdited
-						}, null, 40, _hoisted_14$2), [[vModelText, form.favicon]]), createBaseVNode("button", {
-							type: "button",
-							class: "sej-icon-preview-btn",
-							disabled: __props.busy || !unref(previewLoading) && !unref(canPreview),
-							onClick: _cache[4] || (_cache[4] = (...args) => unref(previewIcon) && unref(previewIcon)(...args))
-						}, toDisplayString(unref(previewLabel)), 9, _hoisted_15$2)]),
-						unref(previewSteps).length ? (openBlock(), createElementBlock("div", _hoisted_16$1, [(openBlock(true), createElementBlock(Fragment, null, renderList(unref(previewSteps), (step) => {
-							return openBlock(), createElementBlock("div", {
-								key: step.url,
-								title: step.url,
-								class: normalizeClass(["sej-preview-step", ["is-" + step.status, {
-									"is-selectable": step.status === "ok",
-									"is-active": step.status === "ok" && step.url === unref(pickedUrl)
-								}]]),
-								role: step.status === "ok" ? "button" : void 0,
-								tabindex: step.status === "ok" ? 0 : void 0,
-								onClick: ($event) => chooseStepFromClick(step),
-								onKeydown: [withKeys(withModifiers(($event) => unref(chooseStep)(step), ["prevent"]), ["enter"]), withKeys(withModifiers(($event) => unref(chooseStep)(step), ["prevent"]), ["space"])]
-							}, [
-								step.status === "ok" && step.data ? (openBlock(), createElementBlock("img", {
-									key: 0,
-									class: "sej-preview-thumb",
-									src: step.data,
-									alt: ""
-								}, null, 8, _hoisted_18$1)) : (openBlock(), createElementBlock("span", _hoisted_19$1)),
-								createBaseVNode("a", {
-									class: "sej-preview-url",
-									href: step.url,
-									target: "_blank",
-									rel: "noopener",
-									onClick: _cache[5] || (_cache[5] = withModifiers(() => {}, ["stop"]))
-								}, toDisplayString(step.url), 9, _hoisted_20$1),
-								step.status === "ok" && step.size ? (openBlock(), createElementBlock("span", _hoisted_21$1, toDisplayString(step.size), 1)) : createCommentVNode("", true),
-								step.status === "failed" && step.reason ? (openBlock(), createElementBlock("span", _hoisted_22$1, toDisplayString(step.reason), 1)) : step.status === "ok" ? (openBlock(), createElementBlock("span", {
-									key: 4,
-									class: normalizeClass(["sej-preview-state sej-preview-icon", { "is-selected": step.url === unref(pickedUrl) }]),
-									title: step.url !== unref(pickedUrl) ? unref(t)("engine.stepUse") : unref(t)("engine.stepOk"),
-									innerHTML: ICON_SELECT
-								}, null, 10, _hoisted_23$1)) : (openBlock(), createElementBlock("span", _hoisted_24, toDisplayString(unref(t)(unref(STEP_STATUS_TEXT)[step.status])), 1))
-							], 42, _hoisted_17$1);
-						}), 128)), unref(extractorUrl) ? (openBlock(), createElementBlock("a", {
-							key: 0,
-							class: "sej-preview-extractor",
-							href: unref(extractorUrl),
-							target: "_blank",
-							rel: "noopener"
-						}, toDisplayString(unref(t)("engine.tryExtractor")), 9, _hoisted_25)) : createCommentVNode("", true)])) : createCommentVNode("", true)
-					])) : createCommentVNode("", true),
-					!unref(initialAction) ? (openBlock(), createElementBlock("div", _hoisted_26, [
-						createBaseVNode("span", null, [createTextVNode(toDisplayString(unref(t)("engine.iconData")) + " ", 1), unref(previewSize) ? (openBlock(), createElementBlock("em", _hoisted_27, toDisplayString(unref(previewSize)) + " " + toDisplayString(unref(t)("engine.iconDataCompressed")), 1)) : createCommentVNode("", true)]),
-						createBaseVNode("div", _hoisted_28, [withDirectives(createBaseVNode("input", {
-							"onUpdate:modelValue": _cache[6] || (_cache[6] = ($event) => isRef(previewData) ? previewData.value = $event : null),
-							class: "sej-data-input",
-							placeholder: unref(t)("engine.iconDataPlaceholder"),
-							disabled: __props.busy,
-							onInput: _cache[7] || (_cache[7] = (...args) => unref(markDataEdited) && unref(markDataEdited)(...args)),
-							onPaste: _cache[8] || (_cache[8] = (...args) => unref(pasteFaviconImage) && unref(pasteFaviconImage)(...args))
-						}, null, 40, _hoisted_29), [[vModelText, unref(previewData)]]), createBaseVNode("button", {
-							type: "button",
-							class: normalizeClass(["sej-icon-preview-btn", { "sej-has-icon": unref(previewImage) }]),
-							disabled: __props.busy,
-							title: unref(previewImage) ? unref(t)("engine.uploadReplace") : unref(t)("engine.upload"),
-							onClick: _cache[9] || (_cache[9] = (...args) => unref(pickFaviconFile) && unref(pickFaviconFile)(...args))
-						}, [unref(previewImage) ? (openBlock(), createElementBlock("img", {
-							key: 0,
-							class: "sej-icon-preview",
-							src: unref(dataIconLink),
-							alt: ""
-						}, null, 8, _hoisted_31)) : (openBlock(), createElementBlock(Fragment, { key: 1 }, [createTextVNode(toDisplayString(unref(t)("engine.upload")), 1)], 64))], 10, _hoisted_30)]),
+						createCommentVNode(" 图标地址输入行：输入框 + 获取按钮 "),
+						createBaseVNode("div", _hoisted_13$2, [
+							createCommentVNode(" 图标地址输入框：手动修改后不再随链接自动填充 "),
+							withDirectives(createBaseVNode("input", {
+								"onUpdate:modelValue": _cache[3] || (_cache[3] = ($event) => form.favicon = $event),
+								placeholder: unref(t)("common.optional"),
+								disabled: __props.busy,
+								onInput: markFaviconEdited
+							}, null, 40, _hoisted_14$2), [[vModelText, form.favicon]]),
+							createCommentVNode(" 获取图标按钮：并行试探各来源，等待中或无可试探来源时禁用 "),
+							createBaseVNode("button", {
+								type: "button",
+								class: "sej-icon-preview-btn",
+								disabled: __props.busy || !unref(previewLoading) && !unref(canPreview),
+								onClick: _cache[4] || (_cache[4] = (...args) => unref(previewIcon) && unref(previewIcon)(...args))
+							}, toDisplayString(unref(previewLabel)), 9, _hoisted_15$2)
+						]),
+						createCommentVNode(" 并行尝试的来源与结果；成功项可点选切换 "),
+						createCommentVNode(" 缩略图显示实际图标；未点选的提示“选择此图标”，已点选的显示“已选择” "),
+						createCommentVNode(" 图标来源列表容器：无试探结果时不渲染 "),
+						unref(previewSteps).length ? (openBlock(), createElementBlock("div", _hoisted_16$1, [
+							createCommentVNode(" 单个来源项：可点击/回车选用成功项 "),
+							(openBlock(true), createElementBlock(Fragment, null, renderList(unref(previewSteps), (step) => {
+								return openBlock(), createElementBlock("div", {
+									key: step.url,
+									title: step.url,
+									class: normalizeClass(["sej-preview-step", ["is-" + step.status, {
+										"is-selectable": step.status === "ok",
+										"is-active": step.status === "ok" && step.url === unref(pickedUrl)
+									}]]),
+									role: step.status === "ok" ? "button" : void 0,
+									tabindex: step.status === "ok" ? 0 : void 0,
+									onClick: ($event) => chooseStepFromClick(step),
+									onKeydown: [withKeys(withModifiers(($event) => unref(chooseStep)(step), ["prevent"]), ["enter"]), withKeys(withModifiers(($event) => unref(chooseStep)(step), ["prevent"]), ["space"])]
+								}, [
+									createCommentVNode(" 成功项缩略图 "),
+									step.status === "ok" && step.data ? (openBlock(), createElementBlock("img", {
+										key: 0,
+										class: "sej-preview-thumb",
+										src: step.data,
+										alt: ""
+									}, null, 8, _hoisted_18$1)) : (openBlock(), createElementBlock(Fragment, { key: 1 }, [createCommentVNode(" 非成功项占位圆点 "), _cache[15] || (_cache[15] = createBaseVNode("span", { class: "sej-preview-dot" }, null, -1))], 2112)),
+									createCommentVNode(" 来源地址：新标签页打开，不触发整行选用 "),
+									createBaseVNode("a", {
+										class: "sej-preview-url",
+										href: step.url,
+										target: "_blank",
+										rel: "noopener",
+										onClick: _cache[5] || (_cache[5] = withModifiers(() => {}, ["stop"]))
+									}, toDisplayString(step.url), 9, _hoisted_19$1),
+									createCommentVNode(" 获取成功后的原始下载大小（未压缩） "),
+									step.status === "ok" && step.size ? (openBlock(), createElementBlock("span", _hoisted_20$1, toDisplayString(step.size), 1)) : createCommentVNode("v-if", true),
+									createCommentVNode(" 失败原因 "),
+									step.status === "failed" && step.reason ? (openBlock(), createElementBlock("span", _hoisted_21$1, toDisplayString(step.reason), 1)) : step.status === "ok" ? (openBlock(), createElementBlock(Fragment, { key: 4 }, [createCommentVNode(" 成功项选中状态角标 "), createBaseVNode("span", {
+										class: normalizeClass(["sej-preview-state sej-preview-icon", { "is-selected": step.url === unref(pickedUrl) }]),
+										title: step.url !== unref(pickedUrl) ? unref(t)("engine.stepUse") : unref(t)("engine.stepOk"),
+										innerHTML: ICON_SELECT
+									}, null, 10, _hoisted_22$1)], 2112)) : (openBlock(), createElementBlock(Fragment, { key: 5 }, [createCommentVNode(" 进行中/待处理状态文本 "), createBaseVNode("span", _hoisted_23$1, toDisplayString(unref(t)(unref(STEP_STATUS_TEXT)[step.status])), 1)], 2112))
+								], 42, _hoisted_17$1);
+							}), 128)),
+							createCommentVNode(" 外链：无结果时去图标提取工具手工取图 "),
+							unref(extractorUrl) ? (openBlock(), createElementBlock("a", {
+								key: 0,
+								class: "sej-preview-extractor",
+								href: unref(extractorUrl),
+								target: "_blank",
+								rel: "noopener"
+							}, toDisplayString(unref(t)("engine.tryExtractor")), 9, _hoisted_24)) : createCommentVNode("v-if", true)
+						])) : createCommentVNode("v-if", true)
+					])) : createCommentVNode("v-if", true),
+					createCommentVNode(" 图标数据 "),
+					!unref(initialAction) ? (openBlock(), createElementBlock("div", _hoisted_25, [
+						createCommentVNode(" 字段名：附带压缩后的存储体积 "),
+						createBaseVNode("span", null, [createTextVNode(toDisplayString(unref(t)("engine.iconData")) + " ", 1), unref(previewSize) ? (openBlock(), createElementBlock("em", _hoisted_26, toDisplayString(unref(previewSize)) + " " + toDisplayString(unref(t)("engine.iconDataCompressed")), 1)) : createCommentVNode("v-if", true)]),
+						createCommentVNode(" 图标数据输入行：输入框 + 上传按钮 "),
+						createBaseVNode("div", _hoisted_27, [
+							createCommentVNode(" 图标数据输入框：可直接粘贴 data URI 或剪贴板里的图片 "),
+							withDirectives(createBaseVNode("input", {
+								"onUpdate:modelValue": _cache[6] || (_cache[6] = ($event) => isRef(previewData) ? previewData.value = $event : null),
+								class: "sej-data-input",
+								placeholder: unref(t)("engine.iconDataPlaceholder"),
+								disabled: __props.busy,
+								onInput: _cache[7] || (_cache[7] = (...args) => unref(markDataEdited) && unref(markDataEdited)(...args)),
+								onPaste: _cache[8] || (_cache[8] = (...args) => unref(pasteFaviconImage) && unref(pasteFaviconImage)(...args))
+							}, null, 40, _hoisted_28), [[vModelText, unref(previewData)]]),
+							createCommentVNode(" 上传按钮：已有图标时显示缩略图 "),
+							createBaseVNode("button", {
+								type: "button",
+								class: normalizeClass(["sej-icon-preview-btn", { "sej-has-icon": unref(previewImage) }]),
+								disabled: __props.busy,
+								title: unref(previewImage) ? unref(t)("engine.uploadReplace") : unref(t)("engine.upload"),
+								onClick: _cache[9] || (_cache[9] = (...args) => unref(pickFaviconFile) && unref(pickFaviconFile)(...args))
+							}, [createCommentVNode(" 当前图标缩略图 "), unref(previewImage) ? (openBlock(), createElementBlock("img", {
+								key: 0,
+								class: "sej-icon-preview",
+								src: unref(dataIconLink),
+								alt: ""
+							}, null, 8, _hoisted_30)) : (openBlock(), createElementBlock(Fragment, { key: 1 }, [createCommentVNode(" 无图标时的按钮文字 "), createTextVNode(toDisplayString(unref(t)("engine.upload")), 1)], 64))], 10, _hoisted_29)
+						]),
+						createCommentVNode(" 隐藏的文件选择框：由上传按钮触发 "),
 						createBaseVNode("input", {
 							ref_key: "faviconFileInput",
 							ref: faviconFileInput,
@@ -12167,40 +12223,50 @@
 							accept: "image/*,.ico",
 							onChange: _cache[10] || (_cache[10] = (...args) => unref(uploadFavicon) && unref(uploadFavicon)(...args))
 						}, null, 544)
-					])) : createCommentVNode("", true),
-					usesTarget.value ? (openBlock(), createElementBlock("label", _hoisted_32, [createBaseVNode("span", null, toDisplayString(unref(t)("engine.target")), 1), withDirectives(createBaseVNode("select", {
-						id: "iqxin-newTarget",
-						"onUpdate:modelValue": _cache[11] || (_cache[11] = ($event) => form.target = $event),
-						disabled: __props.busy
-					}, [
-						createBaseVNode("option", {
-							value: "",
-							title: unref(t)("engine.targetAutoTip")
-						}, toDisplayString(unref(t)("engine.targetAuto")), 9, _hoisted_34),
-						createBaseVNode("option", _hoisted_35, toDisplayString(unref(t)("engine.targetBlank")), 1),
-						createBaseVNode("option", _hoisted_36, toDisplayString(unref(t)("engine.targetBackground")), 1),
-						createBaseVNode("option", _hoisted_37, toDisplayString(unref(t)("engine.targetSelf")), 1)
-					], 8, _hoisted_33), [[vModelSelect, form.target]])])) : createCommentVNode("", true),
-					createBaseVNode("div", _hoisted_38, [
+					])) : createCommentVNode("v-if", true),
+					createCommentVNode(" 打开方式：搜索引擎与打开类动作都可以选 "),
+					usesTarget.value ? (openBlock(), createElementBlock("label", _hoisted_31, [
+						createCommentVNode(" 字段名 "),
+						createBaseVNode("span", null, toDisplayString(unref(t)("engine.target")), 1),
+						createCommentVNode(" 打开方式下拉：默认（跟随全局设置） / 新标签页 / 后台标签页 / 当前页 "),
+						withDirectives(createBaseVNode("select", {
+							id: "iqxin-newTarget",
+							"onUpdate:modelValue": _cache[11] || (_cache[11] = ($event) => form.target = $event),
+							disabled: __props.busy
+						}, [
+							createBaseVNode("option", {
+								value: "",
+								title: unref(t)("engine.targetAutoTip")
+							}, toDisplayString(unref(t)("engine.targetAuto")), 9, _hoisted_33),
+							createBaseVNode("option", _hoisted_34, toDisplayString(unref(t)("engine.targetBlank")), 1),
+							createBaseVNode("option", _hoisted_35, toDisplayString(unref(t)("engine.targetBackground")), 1),
+							createBaseVNode("option", _hoisted_36, toDisplayString(unref(t)("engine.targetSelf")), 1)
+						], 8, _hoisted_32), [[vModelSelect, form.target]])
+					])) : createCommentVNode("v-if", true),
+					createCommentVNode(" 底部操作按钮 "),
+					createBaseVNode("div", _hoisted_37, [
+						createCommentVNode(" 删除按钮：仅编辑普通引擎时显示，内置快捷动作会被自动补回，不提供删除 "),
 						__props.mode === "edit" && !unref(initialAction) ? (openBlock(), createElementBlock("button", {
 							key: 0,
 							type: "button",
 							class: "addItemBoxBtn sej-dialog-danger",
 							disabled: __props.busy,
 							onClick: _cache[12] || (_cache[12] = ($event) => _ctx.$emit("delete"))
-						}, toDisplayString(unref(t)("common.delete")), 9, _hoisted_39)) : createCommentVNode("", true),
+						}, toDisplayString(unref(t)("common.delete")), 9, _hoisted_38)) : createCommentVNode("v-if", true),
+						createCommentVNode(" 取消按钮：放弃修改并关闭弹窗 "),
 						createBaseVNode("button", {
 							class: "addItemBoxBtn iqxin-closeBtn",
 							disabled: __props.busy,
 							onClick: _cache[13] || (_cache[13] = ($event) => _ctx.$emit("cancel"))
-						}, toDisplayString(unref(t)("common.cancel")), 9, _hoisted_40),
+						}, toDisplayString(unref(t)("common.cancel")), 9, _hoisted_39),
+						createCommentVNode(" 确认按钮：提交表单，忙碌时显示“获取中” "),
 						createBaseVNode("button", {
 							class: "addItemBoxBtn iqxin-enterBtn",
 							disabled: __props.busy,
 							onClick: submit
-						}, toDisplayString(__props.busy ? unref(t)("engine.fetching") : unref(t)("common.confirm")), 9, _hoisted_41)
+						}, toDisplayString(__props.busy ? unref(t)("engine.fetching") : unref(t)("common.confirm")), 9, _hoisted_40)
 					])
-				], 512);
+				], 512)], 2112);
 			};
 		}
 	};
@@ -12418,13 +12484,13 @@
 							name: "sej-import-mode",
 							value: "merge",
 							"onUpdate:modelValue": _cache[2] || (_cache[2] = ($event) => importMode.value = $event)
-						}, null, 512), [[vModelRadio, importMode.value]]), createTextVNode(" " + toDisplayString(unref(t)("config.mergeImport")), 1)], 8, _hoisted_4$4)) : createCommentVNode("", true),
+						}, null, 512), [[vModelRadio, importMode.value]]), createTextVNode(" " + toDisplayString(unref(t)("config.mergeImport")), 1)], 8, _hoisted_4$4)) : createCommentVNode("v-if", true),
 						__props.imported ? (openBlock(), createElementBlock("label", _hoisted_5$4, [withDirectives(createBaseVNode("input", {
 							type: "radio",
 							name: "sej-import-mode",
 							value: "overwrite",
 							"onUpdate:modelValue": _cache[3] || (_cache[3] = ($event) => importMode.value = $event)
-						}, null, 512), [[vModelRadio, importMode.value]]), createTextVNode(" " + toDisplayString(unref(t)("config.overwriteImport")), 1)])) : createCommentVNode("", true),
+						}, null, 512), [[vModelRadio, importMode.value]]), createTextVNode(" " + toDisplayString(unref(t)("config.overwriteImport")), 1)])) : createCommentVNode("v-if", true),
 						createBaseVNode("button", {
 							class: "iqxin-enterBtn",
 							disabled: !dirty.value,
@@ -12539,88 +12605,98 @@
 						"sej-drag-placeholder": __props.dragCtx?.type === "category" && __props.dragCtx.key === __props.category.key
 					}]),
 					"data-sej-drag-el": "category-" + __props.category._id
-				}, [createBaseVNode("div", {
-					class: normalizeClass(["sejtitle drag", { "sej-no-delete": __props.hideDelete }]),
-					"data-xin": __props.category.enabled ? 1 : -1,
-					"data-iqxintitle": __props.category.key,
-					title: __props.hideEdit ? null : unref(t)("settings.editCategory", { name: __props.displayName }),
-					onPointerdown: _cache[3] || (_cache[3] = ($event) => emit("drag-start", $event, "category", __props.ci)),
-					onClick: _cache[4] || (_cache[4] = withModifiers(($event) => !__props.hideEdit && emit("open-category", __props.ci), ["stop"]))
 				}, [
-					createBaseVNode("span", _hoisted_3$3, toDisplayString(__props.displayName), 1),
-					!__props.hideEdit ? (openBlock(), createElementBlock("span", {
-						key: 0,
-						class: "sej-hover-edit",
-						innerHTML: unref(PENCIL)
-					}, null, 8, _hoisted_4$3)) : createCommentVNode("", true),
-					createBaseVNode("span", {
-						class: normalizeClass(["iqxin-set-toggle", { "iqxin-set-hidden": !__props.category.enabled }]),
-						title: __props.category.enabled ? unref(t)("common.hide") : unref(t)("common.show"),
-						onClick: _cache[0] || (_cache[0] = withModifiers(($event) => emit("toggle-category", __props.ci), ["stop"])),
-						innerHTML: __props.category.enabled ? unref(EYE) : unref(EYE_OFF)
-					}, null, 10, _hoisted_5$3),
-					!__props.hideDelete ? (openBlock(), createElementBlock("span", {
-						key: 1,
-						class: "sej-hover-delete",
-						title: unref(t)("settings.deleteCategory"),
-						onPointerdown: _cache[1] || (_cache[1] = withModifiers(() => {}, ["stop"])),
-						onClick: _cache[2] || (_cache[2] = withModifiers(($event) => emit("delete-category", __props.ci), ["stop"])),
-						innerHTML: unref(TRASH)
-					}, null, 40, _hoisted_6$2)) : createCommentVNode("", true)
-				], 42, _hoisted_2$3), createBaseVNode("div", {
-					class: "sejcon",
-					"data-sej-drag-el": "list-" + __props.category._id
-				}, [(openBlock(true), createElementBlock(Fragment, null, renderList(__props.category.engines, (engine, ei) => {
-					return openBlock(), createElementBlock("span", {
-						key: engine._id,
-						class: normalizeClass(["drag", {
-							"sej-drag-placeholder": __props.dragCtx?.type === "engine" && __props.dragCtx.key === engine._id,
-							"sej-no-delete": __props.hideDelete && Boolean(engine.action)
-						}]),
-						"data-sej-drag-el": "engine-" + engine._id,
-						title: engineTitle(engine),
-						onPointerdown: ($event) => emit("drag-start", $event, "engine", __props.ci, ei),
-						onClick: withModifiers(($event) => emit("edit-engine", __props.ci, ei), ["stop"])
+					createCommentVNode(" 类别标题 "),
+					createBaseVNode("div", {
+						class: normalizeClass(["sejtitle drag", { "sej-no-delete": __props.hideDelete }]),
+						"data-xin": __props.category.enabled ? 1 : -1,
+						"data-iqxintitle": __props.category.key,
+						title: __props.hideEdit ? null : unref(t)("settings.editCategory", { name: __props.displayName }),
+						onPointerdown: _cache[3] || (_cache[3] = ($event) => emit("drag-start", $event, "category", __props.ci)),
+						onClick: _cache[4] || (_cache[4] = withModifiers(($event) => !__props.hideEdit && emit("open-category", __props.ci), ["stop"]))
 					}, [
-						createBaseVNode("span", {
-							class: "sej-engine",
-							"data-iqxintitle": engine.name,
-							"data-iqxinimg": engine.favicon,
-							"data-iqxinlink": engine.url,
-							"data-iqxintarget": engine.target === "_self" ? "_self" : null,
-							"data-iqxindisabled": engine.disable ? "true" : null
-						}, [createBaseVNode("img", {
-							class: "sej-engine-icon",
-							src: unref(getFaviconSrc)(engine),
-							alt: ""
-						}, null, 8, _hoisted_10$2), createBaseVNode("span", null, toDisplayString(unref(localizeEngineName)(engine.name)), 1)], 8, _hoisted_9$2),
-						createBaseVNode("span", {
+						createBaseVNode("span", _hoisted_3$3, toDisplayString(__props.displayName), 1),
+						!__props.hideEdit ? (openBlock(), createElementBlock("span", {
+							key: 0,
 							class: "sej-hover-edit",
 							innerHTML: unref(PENCIL)
-						}, null, 8, _hoisted_11$2),
+						}, null, 8, _hoisted_4$3)) : createCommentVNode("v-if", true),
 						createBaseVNode("span", {
-							class: normalizeClass(["iqxin-set-toggle", { "iqxin-set-hidden": engine.disable }]),
-							title: engine.disable ? unref(t)("common.show") : unref(t)("common.hide"),
-							onClick: withModifiers(($event) => emit("toggle-engine", __props.ci, ei), ["stop"]),
-							innerHTML: engine.disable ? unref(EYE_OFF) : unref(EYE)
-						}, null, 10, _hoisted_12$1),
-						!__props.hideDelete || !engine.action ? (openBlock(), createElementBlock("span", {
-							key: 0,
+							class: normalizeClass(["iqxin-set-toggle", { "iqxin-set-hidden": !__props.category.enabled }]),
+							title: __props.category.enabled ? unref(t)("common.hide") : unref(t)("common.show"),
+							onClick: _cache[0] || (_cache[0] = withModifiers(($event) => emit("toggle-category", __props.ci), ["stop"])),
+							innerHTML: __props.category.enabled ? unref(EYE) : unref(EYE_OFF)
+						}, null, 10, _hoisted_5$3),
+						!__props.hideDelete ? (openBlock(), createElementBlock("span", {
+							key: 1,
 							class: "sej-hover-delete",
-							title: unref(t)("settings.deleteEngine"),
-							onPointerdown: _cache[5] || (_cache[5] = withModifiers(() => {}, ["stop"])),
-							onClick: withModifiers(($event) => emit("delete-engine", __props.ci, ei), ["stop"]),
+							title: unref(t)("settings.deleteCategory"),
+							onPointerdown: _cache[1] || (_cache[1] = withModifiers(() => {}, ["stop"])),
+							onClick: _cache[2] || (_cache[2] = withModifiers(($event) => emit("delete-category", __props.ci), ["stop"])),
 							innerHTML: unref(TRASH)
-						}, null, 40, _hoisted_13$1)) : createCommentVNode("", true)
-					], 42, _hoisted_8$2);
-				}), 128)), createBaseVNode("span", {
-					class: normalizeClass(["iqxin-additem", { "sej-copy-target": __props.copyTargetCi === __props.ci }]),
-					onClick: _cache[6] || (_cache[6] = withModifiers(($event) => emit("add-engine", __props.ci), ["stop"]))
-				}, [__props.copyTargetCi === __props.ci ? (openBlock(), createElementBlock("span", {
-					key: 0,
-					class: "sej-copy-icon",
-					innerHTML: unref(COPY)
-				}, null, 8, _hoisted_14$1)) : (openBlock(), createElementBlock(Fragment, { key: 1 }, [createTextVNode("+")], 64)), __props.copyTargetCi === __props.ci ? (openBlock(), createElementBlock("span", _hoisted_15$1, toDisplayString(unref(t)("settings.copyHere")), 1)) : createCommentVNode("", true)], 2)], 8, _hoisted_7$2)], 10, _hoisted_1$3);
+						}, null, 40, _hoisted_6$2)) : createCommentVNode("v-if", true)
+					], 42, _hoisted_2$3),
+					createCommentVNode(" 具体条目 "),
+					createBaseVNode("div", {
+						class: "sejcon",
+						"data-sej-drag-el": "list-" + __props.category._id
+					}, [
+						createCommentVNode(" 每个搜索引擎 "),
+						(openBlock(true), createElementBlock(Fragment, null, renderList(__props.category.engines, (engine, ei) => {
+							return openBlock(), createElementBlock("span", {
+								key: engine._id,
+								class: normalizeClass(["drag", {
+									"sej-drag-placeholder": __props.dragCtx?.type === "engine" && __props.dragCtx.key === engine._id,
+									"sej-no-delete": __props.hideDelete && Boolean(engine.action)
+								}]),
+								"data-sej-drag-el": "engine-" + engine._id,
+								title: engineTitle(engine),
+								onPointerdown: ($event) => emit("drag-start", $event, "engine", __props.ci, ei),
+								onClick: withModifiers(($event) => emit("edit-engine", __props.ci, ei), ["stop"])
+							}, [
+								createBaseVNode("span", {
+									class: "sej-engine",
+									"data-iqxintitle": engine.name,
+									"data-iqxinimg": engine.favicon,
+									"data-iqxinlink": engine.url,
+									"data-iqxintarget": engine.target === "_self" ? "_self" : null,
+									"data-iqxindisabled": engine.disable ? "true" : null
+								}, [createBaseVNode("img", {
+									class: "sej-engine-icon",
+									src: unref(getFaviconSrc)(engine),
+									alt: ""
+								}, null, 8, _hoisted_10$2), createBaseVNode("span", null, toDisplayString(unref(localizeEngineName)(engine.name)), 1)], 8, _hoisted_9$2),
+								createBaseVNode("span", {
+									class: "sej-hover-edit",
+									innerHTML: unref(PENCIL)
+								}, null, 8, _hoisted_11$2),
+								createBaseVNode("span", {
+									class: normalizeClass(["iqxin-set-toggle", { "iqxin-set-hidden": engine.disable }]),
+									title: engine.disable ? unref(t)("common.show") : unref(t)("common.hide"),
+									onClick: withModifiers(($event) => emit("toggle-engine", __props.ci, ei), ["stop"]),
+									innerHTML: engine.disable ? unref(EYE_OFF) : unref(EYE)
+								}, null, 10, _hoisted_12$1),
+								!__props.hideDelete || !engine.action ? (openBlock(), createElementBlock("span", {
+									key: 0,
+									class: "sej-hover-delete",
+									title: unref(t)("settings.deleteEngine"),
+									onPointerdown: _cache[5] || (_cache[5] = withModifiers(() => {}, ["stop"])),
+									onClick: withModifiers(($event) => emit("delete-engine", __props.ci, ei), ["stop"]),
+									innerHTML: unref(TRASH)
+								}, null, 40, _hoisted_13$1)) : createCommentVNode("v-if", true)
+							], 42, _hoisted_8$2);
+						}), 128)),
+						createCommentVNode(" 添加搜索引擎按钮；拖动已有引擎悬浮时变为复制入口 "),
+						createBaseVNode("span", {
+							class: normalizeClass(["iqxin-additem", { "sej-copy-target": __props.copyTargetCi === __props.ci }]),
+							onClick: _cache[6] || (_cache[6] = withModifiers(($event) => emit("add-engine", __props.ci), ["stop"]))
+						}, [__props.copyTargetCi === __props.ci ? (openBlock(), createElementBlock("span", {
+							key: 0,
+							class: "sej-copy-icon",
+							innerHTML: unref(COPY)
+						}, null, 8, _hoisted_14$1)) : (openBlock(), createElementBlock(Fragment, { key: 1 }, [createTextVNode("+")], 64)), __props.copyTargetCi === __props.ci ? (openBlock(), createElementBlock("span", _hoisted_15$1, toDisplayString(unref(t)("settings.copyHere")), 1)) : createCommentVNode("v-if", true)], 2)
+					], 8, _hoisted_7$2)
+				], 10, _hoisted_1$3);
 			};
 		}
 	};
@@ -13125,51 +13201,58 @@
 						onClick: withModifiers(close, ["stop"]),
 						onPointerdown: _cache[0] || (_cache[0] = withModifiers(() => {}, ["stop"]))
 					}, " ✕ ", 40, _hoisted_2)], 32),
+					createCommentVNode(" 引擎列表管理区域；长按条目在触屏上进入拖动，禁止原生长按菜单 "),
 					createBaseVNode("div", {
 						id: "sej-settings-body",
 						onDragstart: _cache[3] || (_cache[3] = withModifiers(() => {}, ["prevent"])),
 						onContextmenu: _cache[4] || (_cache[4] = withModifiers(() => {}, ["prevent"]))
-					}, [(openBlock(true), createElementBlock(Fragment, null, renderList(unref(draft).categories, (category, ci) => {
-						return openBlock(), createBlock(_sfc_main$5, {
-							key: category._id,
-							category,
-							ci,
-							"drag-ctx": unref(dragCtx),
-							"copy-target-ci": unref(copyTargetCi),
-							"display-name": unref(displayCategoryName)(category),
-							"hide-delete": unref(isBuiltinCategory)(category),
-							"hide-edit": false,
-							onToggleCategory,
-							onOpenCategory: unref(openCategoryDialog),
-							onDeleteCategory: unref(deleteCategory),
-							onAddEngine: unref(addEngine),
-							onEditEngine: unref(editEngine),
-							onToggleEngine,
-							onDeleteEngine: unref(deleteEngine),
-							onDragStart: unref(onDragPointerDown)
-						}, null, 8, [
-							"category",
-							"ci",
-							"drag-ctx",
-							"copy-target-ci",
-							"display-name",
-							"hide-delete",
-							"onOpenCategory",
-							"onDeleteCategory",
-							"onAddEngine",
-							"onEditEngine",
-							"onDeleteEngine",
-							"onDragStart"
-						]);
-					}), 128)), createBaseVNode("div", {
-						class: "iqxin-items sej-add-category-card",
-						role: "button",
-						tabindex: "0",
-						title: unref(t)("settings.addCategory"),
-						"aria-label": unref(t)("settings.addCategory"),
-						onClick: addCategory,
-						onKeydown: [withKeys(addCategory, ["enter"]), withKeys(withModifiers(addCategory, ["prevent"]), ["space"])]
-					}, [..._cache[7] || (_cache[7] = [createBaseVNode("span", { class: "sej-add-category-plus" }, "+", -1)])], 40, _hoisted_3)], 32),
+					}, [
+						createCommentVNode(" 分类列表 "),
+						(openBlock(true), createElementBlock(Fragment, null, renderList(unref(draft).categories, (category, ci) => {
+							return openBlock(), createBlock(_sfc_main$5, {
+								key: category._id,
+								category,
+								ci,
+								"drag-ctx": unref(dragCtx),
+								"copy-target-ci": unref(copyTargetCi),
+								"display-name": unref(displayCategoryName)(category),
+								"hide-delete": unref(isBuiltinCategory)(category),
+								"hide-edit": false,
+								onToggleCategory,
+								onOpenCategory: unref(openCategoryDialog),
+								onDeleteCategory: unref(deleteCategory),
+								onAddEngine: unref(addEngine),
+								onEditEngine: unref(editEngine),
+								onToggleEngine,
+								onDeleteEngine: unref(deleteEngine),
+								onDragStart: unref(onDragPointerDown)
+							}, null, 8, [
+								"category",
+								"ci",
+								"drag-ctx",
+								"copy-target-ci",
+								"display-name",
+								"hide-delete",
+								"onOpenCategory",
+								"onDeleteCategory",
+								"onAddEngine",
+								"onEditEngine",
+								"onDeleteEngine",
+								"onDragStart"
+							]);
+						}), 128)),
+						createCommentVNode(" 新增分类占位卡片 "),
+						createBaseVNode("div", {
+							class: "iqxin-items sej-add-category-card",
+							role: "button",
+							tabindex: "0",
+							title: unref(t)("settings.addCategory"),
+							"aria-label": unref(t)("settings.addCategory"),
+							onClick: addCategory,
+							onKeydown: [withKeys(addCategory, ["enter"]), withKeys(withModifiers(addCategory, ["prevent"]), ["space"])]
+						}, [..._cache[7] || (_cache[7] = [createBaseVNode("span", { class: "sej-add-category-plus" }, "+", -1)])], 40, _hoisted_3)
+					], 32),
+					createCommentVNode(" 底部设置按钮区域 "),
 					createBaseVNode("div", _hoisted_4, [createBaseVNode("div", _hoisted_5, [createVNode(_sfc_main$3, {
 						options: unref(draft),
 						onUpdateOption: updateOption
@@ -13209,7 +13292,7 @@
 						"onSubmit",
 						"onDelete",
 						"onCancel"
-					])) : createCommentVNode("", true),
+					])) : createCommentVNode("v-if", true),
 					categoryDialog.value ? (openBlock(), createBlock(_sfc_main$7, {
 						key: 1,
 						name: unref(displayCategoryName)(unref(draft).categories[categoryDialog.value.index]) || "",
@@ -13221,7 +13304,7 @@
 						"onSubmit",
 						"onDelete",
 						"onCancel"
-					])) : createCommentVNode("", true),
+					])) : createCommentVNode("v-if", true),
 					unref(configOpen) ? (openBlock(), createBlock(_sfc_main$6, {
 						key: 2,
 						"initial-text": unref(configText),
@@ -13237,7 +13320,7 @@
 						"merge-preview",
 						"onApply",
 						"onCancel"
-					])) : createCommentVNode("", true)
+					])) : createCommentVNode("v-if", true)
 				], 4)], 36);
 			};
 		}
@@ -13271,7 +13354,7 @@
 					type: "button",
 					class: "sej-toast-action",
 					onClick: _cache[0] || (_cache[0] = (...args) => unref(runToastAction) && unref(runToastAction)(...args))
-				}, toDisplayString(unref(ui).toastActionLabel), 1)) : createCommentVNode("", true)], 6);
+				}, toDisplayString(unref(ui).toastActionLabel), 1)) : createCommentVNode("v-if", true)], 6);
 			};
 		}
 	};
@@ -13284,7 +13367,16 @@
 		setup(__props) {
 			const isFloat = __props.role === HOST_ROLE_FLOAT;
 			return (_ctx, _cache) => {
-				return openBlock(), createElementBlock(Fragment, null, [createVNode(_sfc_main$9, { role: __props.role }, null, 8, ["role"]), !isFloat ? (openBlock(), createElementBlock(Fragment, { key: 0 }, [unref(ui).settingPanelOpen ? (openBlock(), createBlock(_sfc_main$2, { key: 0 })) : createCommentVNode("", true), createVNode(_sfc_main$1)], 64)) : createCommentVNode("", true)], 64);
+				return openBlock(), createElementBlock(Fragment, null, [
+					createCommentVNode(" 核心组件：内嵌条与划词条同源，靠 role 区分挂载位置与行为 "),
+					createVNode(_sfc_main$9, { role: __props.role }, null, 8, ["role"]),
+					!isFloat ? (openBlock(), createElementBlock(Fragment, { key: 0 }, [
+						createCommentVNode(" 设置面板组件, 外置 v-if 实现按需挂载, 减少资源占用 "),
+						unref(ui).settingPanelOpen ? (openBlock(), createBlock(_sfc_main$2, { key: 0 })) : createCommentVNode("v-if", true),
+						createCommentVNode(" 气泡通知组件 "),
+						createVNode(_sfc_main$1)
+					], 64)) : createCommentVNode("v-if", true)
+				], 64);
 			};
 		}
 	};
@@ -13401,7 +13493,7 @@
 		if (registered) return;
 		const gm = globalThis.GM;
 		const gmMenu = typeof gm?.registerMenuCommand === "function" ? gm.registerMenuCommand.bind(gm) : null;
-		const register = typeof _GM_registerMenuCommand === "function" ? _GM_registerMenuCommand : gmMenu;
+		const register = typeof gmRegisterMenuCommand === "function" ? gmRegisterMenuCommand : gmMenu;
 		if (!register) {
 			registered = true;
 			console.info("[SEJ] 当前脚本管理器不支持菜单命令，可使用跳转条右侧的设置按钮");

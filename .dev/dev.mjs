@@ -12,9 +12,13 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { Script } from 'node:vm';
+import { build } from 'vite';
+import project from '../project.config.js';
+import { buildOptions } from './userscript.mjs';
+import { readVersion } from './version.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
-const bundlePath = path.join(root, '.dev', 'build', 'search-engine-jump.user.js');
+const bundlePath = path.join(root, '.dev', 'build', project.output);
 
 function readPort() {
   const flag = process.argv.indexOf('--port');
@@ -37,18 +41,31 @@ function openInBrowser(url) {
         ? ['cmd', ['/c', 'start', '', url]]
         : ['xdg-open', [url]];
   // 打不开只影响这一下，服务继续跑；地址已经打印在终端里
-  spawn(command, args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
+  spawn(command, args, { detached: true, stdio: 'ignore' })
+    .on('error', () => {})
+    .unref();
 }
 
-/** watch 构建自包含产物，页面侧的脚本管理器负责取最新一份 */
-function startBuild() {
-  const viteBin = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js');
-  return spawn(process.execPath, [viteBin, 'build', '--watch'], {
-    cwd: root,
-    env: { ...process.env, SEJ_DEV_BUNDLE: '1', VITE_SEJ_ROLE: 'dev' },
-    stdio: 'inherit',
-  });
-}
+/**
+ * watch 构建自包含产物，页面侧的脚本管理器负责取最新一份。
+ * 调试版用 server: 前缀，并把实例角色固定为 dev，宿主 id 与正式版互不冲突。
+ */
+process.env.VITE_SEJ_ROLE = 'dev';
+const watcher = await build(
+  buildOptions({
+    root,
+    outDir: '.dev/build',
+    dev: true,
+    version: readVersion(path.join(root, '.dev', 'version.txt')) || '0.0.0.0',
+  }),
+);
+
+watcher.on('event', (event) => {
+  if (event.code === 'BUNDLE_END') console.log('[SEJ dev] 构建完成，刷新页面即可');
+  if (event.code === 'ERROR') {
+    console.error(`[SEJ dev] 构建失败：${event.error?.message ?? event.error}`);
+  }
+});
 
 function readBundle() {
   return readFile(bundlePath, 'utf8');
@@ -155,11 +172,9 @@ const server = createServer(async (req, res) => {
   }
 });
 
-const build = startBuild();
-
 server.on('error', (e) => {
   console.error(`[SEJ dev] 端口 ${port} 不可用：${e.message}（用 --port 或 SEJ_DEV_PORT 换一个）`);
-  build.kill();
+  watcher.close();
   process.exit(1);
 });
 
@@ -172,7 +187,7 @@ server.listen(port, '127.0.0.1', () => {
 });
 
 function shutdown() {
-  build.kill();
+  watcher.close();
   server.close();
   process.exit(0);
 }

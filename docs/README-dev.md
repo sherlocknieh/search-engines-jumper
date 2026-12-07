@@ -6,7 +6,8 @@
 
 - 用到的库 (由 `nub install` 安装):
   - Vue3
-  - [vite-plugin-monkey](https://github.com/lisonge/vite-plugin-monkey)
+  - [Vite](https://vite.dev/)（构建与调试共用 `.dev/userscript.mjs`，脚本元数据在 `project.config.js`；
+    GM API 经 `$` 别名在构建时指向 `src/core/gm.js`，测试时指向 `test/stubs/gm.js`）
 
 - 开始调试（唯一入口，`nub run dev`）
 
@@ -51,13 +52,14 @@
   nub run release --dry-run
   ```
 
-  发布成功后, 源码、`vite.config.js` 中的版本号与 `dist/search-engine-jump.user.js`
+  发布成功后, 源码、`.dev/version.txt` 中的版本号与 `dist/search-engines-jumper.user.js`
   在同一个提交里, 并附带 `vYYYY.MM.DD.HHmm` 标签。
 
   每次提交都必须走这条命令: 发布脚本本身就是提交入口, 不要先 `git commit` 再补发布。
   推送到远端时带上 `--push`, 让分支与标签同步。
 
   单独执行 `nub run build` 只重新构建产物, 不会改动版本号, 仅供调试或本地验证使用。
+  构建入口是 `.dev/build.mjs`，脚本元数据统一在 `project.config.js`，产物不压缩。
 
 - 代码检查与测试
   ```bash

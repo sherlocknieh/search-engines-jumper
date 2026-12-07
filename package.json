@@ -6,8 +6,7 @@
   },
   "scripts": {
     "dev": "node .dev/dev.mjs",
-    "build": "vite build",
-    "preview": "vite preview",
+    "build": "node .dev/build.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -28,7 +27,6 @@
     "happy-dom": "^21.0.4",
     "prettier": "^3.9.10",
     "vite": "^8.0.11",
-    "vite-plugin-monkey": "^8.0.0",
     "vitest": "^5.0.5"
   },
   "devEngines": {

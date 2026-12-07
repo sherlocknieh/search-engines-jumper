@@ -31,4 +31,4 @@
 | 改引擎链接解析                | `docs/architecture/integrations.md` → `core/engineUrl.js` → `EngineEditDialog.vue` → `test/engineUrl.test.js`                |
 | 改图标获取                    | `docs/architecture/integrations.md` → `core/favicon.js` → `useEngineIcons` / `useEngineIconPreview`                          |
 | 改弹窗行为                    | `composables/useModalA11y.js` + 对应 `*Dialog.vue`                                                                           |
-| 发布                          | `.dev/release.mjs`；构建入口 `vite.config.js`（userscript 元数据在这里）                                                     |
+| 发布                          | `.dev/release.mjs`；构建入口 `.dev/build.mjs`（元数据在 `project.config.js`，版本在 `.dev/version.txt`）                      |

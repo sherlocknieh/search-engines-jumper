@@ -11,14 +11,15 @@
  * 会顺延到比当前版本更大的分钟, 保证版本号始终递增。
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import project from '../project.config.js';
+import { nextVersion, readVersion, writeVersion } from './version.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CONFIG_PATH = path.join(root, 'vite.config.js');
-const DIST_PATH = path.join(root, 'dist/search-engines-jumper.user.js');
-const VERSION_PATTERN = /(userscript:\s*\{[\s\S]*?version:\s*')([^']+)(')/;
+const VERSION_FILE = path.join(root, '.dev', 'version.txt');
+const DIST_PATH = path.join(root, 'dist', project.output);
 
 const argv = process.argv.slice(2);
 const flags = new Set(argv.filter((arg) => arg.startsWith('--')));
@@ -29,28 +30,6 @@ const message = argv
   .join(' ')
   .trim();
 
-const pad = (value) => String(value).padStart(2, '0');
-
-function formatVersion(date) {
-  return [
-    date.getFullYear(),
-    pad(date.getMonth() + 1),
-    pad(date.getDate()),
-    `${pad(date.getHours())}${pad(date.getMinutes())}`,
-  ].join('.');
-}
-
-function compareVersions(a, b) {
-  const left = a.split('.').map(Number);
-  const right = b.split('.').map(Number);
-  for (let i = 0; i < Math.max(left.length, right.length); i += 1) {
-    const x = left[i] ?? 0;
-    const y = right[i] ?? 0;
-    if (x !== y) return x < y ? -1 : 1;
-  }
-  return 0;
-}
-
 function run(command, args, description) {
   console.log(`\n▶ ${description}`);
   // Windows 下 spawn 不能直接执行 .cmd，需要交给 shell 解析
@@ -60,19 +39,13 @@ function run(command, args, description) {
   if (result.status !== 0) throw new Error(`${description} 失败 (退出码 ${result.status})`);
 }
 
-const configSource = readFileSync(CONFIG_PATH, 'utf8');
-const matched = configSource.match(VERSION_PATTERN);
-if (!matched) {
-  console.error('未能在 vite.config.js 中找到 userscript.version');
+const previousVersion = readVersion(VERSION_FILE);
+let version;
+try {
+  version = nextVersion(previousVersion);
+} catch (error) {
+  console.error(`\n✗ ${error.message}`);
   process.exit(1);
-}
-
-const previousVersion = matched[2];
-const now = new Date();
-let version = formatVersion(now);
-while (compareVersions(version, previousVersion) <= 0) {
-  now.setMinutes(now.getMinutes() + 1);
-  version = formatVersion(now);
 }
 
 const subject = message || `chore: 发布版本 ${version}`;
@@ -85,13 +58,8 @@ if (dryRun) {
   process.exit(0);
 }
 
-const nextConfig = configSource.replace(
-  VERSION_PATTERN,
-  (_match, prefix, _version, suffix) => `${prefix}${version}${suffix}`,
-);
-
 try {
-  writeFileSync(CONFIG_PATH, nextConfig);
+  writeVersion(VERSION_FILE, version);
 
   const nub = process.platform === 'win32' ? 'nub.exe' : 'nub';
   run(nub, ['run', 'lint'], '代码检查 (nub run lint)');
@@ -112,9 +80,11 @@ try {
     run('git', ['push', 'origin', 'HEAD', '--tags'], '推送分支与标签 (git push)');
   }
 } catch (error) {
-  writeFileSync(CONFIG_PATH, configSource);
+  // 构建失败时不留下未发布的版本号
+  if (previousVersion) writeVersion(VERSION_FILE, previousVersion);
+  else rmSync(VERSION_FILE, { force: true });
   console.error(`\n✗ 发布失败: ${error.message}`);
-  console.error('已还原 vite.config.js, 请修复后重试。');
+  console.error('已还原 .dev/version.txt, 请修复后重试。');
   process.exit(1);
 }
 
