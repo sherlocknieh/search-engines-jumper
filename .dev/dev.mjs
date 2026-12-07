@@ -60,15 +60,32 @@ const watcher = await build(
   }),
 );
 
-watcher.on('event', (event) => {
-  if (event.code === 'BUNDLE_END') console.log('[SEJ dev] 构建完成，刷新页面即可');
-  if (event.code === 'ERROR') {
-    console.error(`[SEJ dev] 构建失败：${event.error?.message ?? event.error}`);
-  }
+// 等首次构建出结果再开服务、开浏览器：产物就绪前管理器拉取会失败，
+// 并把该地址标记为跳过一段时间，表现为首次只看到源码、刷新后才弹安装框。
+const firstBuildOk = await new Promise((resolve) => {
+  watcher.on('event', (event) => {
+    if (event.code === 'BUNDLE_END') {
+      console.log('[SEJ dev] 构建完成，刷新页面即可');
+      resolve(true);
+    }
+    if (event.code === 'ERROR') {
+      console.error(`[SEJ dev] 构建失败：${event.error?.message ?? event.error}`);
+      resolve(false);
+    }
+  });
 });
 
-function readBundle() {
-  return readFile(bundlePath, 'utf8');
+// 重建时 Vite 会短暂清空产物目录，这里保留上一份成功产物兜底，
+// 避免用户刚好在那一刻刷新时拿到 503、并被管理器标记为跳过。
+let lastBundle = '';
+
+async function readBundle() {
+  try {
+    lastBundle = await readFile(bundlePath, 'utf8');
+  } catch (e) {
+    if (!lastBundle) throw e;
+  }
+  return lastBundle;
 }
 
 /**
@@ -117,12 +134,12 @@ const installHtml = `<!DOCTYPE html>
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <title>search-engine-jump 调试脚本</title>
+    <title>${project.name} 调试脚本</title>
     <style>body{font:14px/1.6 system-ui,sans-serif;margin:40px;max-width:40em}a{color:#2563eb}</style>
   </head>
   <body>
-    <h1>search-engine-jump 调试脚本</h1>
-    <p>点击安装 <a href="/install.user.js">install.user.js</a>（脚本名为 server:search-engine-jump，与正式版共存）。</p>
+    <h1>${project.name} 调试脚本</h1>
+    <p>点击安装 <a href="/install.user.js">install.user.js</a>（脚本名为 ${project.devName}，与正式版共存）。</p>
     <p>安装后每次打开/刷新页面都会拉取最新构建产物；改完代码手动刷新即可。</p>
   </body>
 </html>`;
@@ -181,6 +198,10 @@ server.on('error', (e) => {
 server.listen(port, '127.0.0.1', () => {
   console.log(`\n[SEJ dev] 调试脚本已就绪：${origin}/install.user.js`);
   console.log('[SEJ dev] 首次安装后无需重装，改完代码刷新页面即可\n');
+  if (!firstBuildOk) {
+    console.error('[SEJ dev] 首次构建失败，修复后刷新页面即可，暂不打开安装页');
+    return;
+  }
   if (noOpen) return;
   // 直接打开安装地址，由脚本管理器接管并弹出安装框，不用再点页内链接
   openInBrowser(`${origin}/install.user.js`);
