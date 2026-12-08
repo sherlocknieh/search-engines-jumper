@@ -28,8 +28,11 @@ function readPort() {
   return Number.isInteger(port) && port > 0 ? port : 5180;
 }
 
-const port = readPort();
-const origin = `http://127.0.0.1:${port}`;
+let port = readPort();
+// 端口被占用时向后顺延：调试服务常被上一次的 watch 占着，手动腾端口太啰嗦
+const MAX_PORT_TRIES = 20;
+// 安装页与加载器在请求时才取 origin，端口顺延后自动跟随
+let origin = `http://127.0.0.1:${port}`;
 const noOpen = process.argv.includes('--no-open');
 
 /** 用系统默认浏览器打开安装页，和 `nub run dev` 一样不落在 VS Code 内部浏览器里 */
@@ -189,13 +192,8 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.on('error', (e) => {
-  console.error(`[SEJ dev] 端口 ${port} 不可用：${e.message}（用 --port 或 SEJ_DEV_PORT 换一个）`);
-  watcher.close();
-  process.exit(1);
-});
-
-server.listen(port, '127.0.0.1', () => {
+let portTries = 0;
+const onListening = () => {
   console.log(`\n[SEJ dev] 调试脚本已就绪：${origin}/install.user.js`);
   console.log('[SEJ dev] 首次安装后无需重装，改完代码刷新页面即可\n');
   if (!firstBuildOk) {
@@ -205,7 +203,27 @@ server.listen(port, '127.0.0.1', () => {
   if (noOpen) return;
   // 直接打开安装地址，由脚本管理器接管并弹出安装框，不用再点页内链接
   openInBrowser(`${origin}/install.user.js`);
+};
+
+// 不把回调传给 listen：重试时回调会累积，成功那次会被调用多次
+server.once('listening', onListening);
+
+server.on('error', (e) => {
+  if (e.code === 'EADDRINUSE' && portTries < MAX_PORT_TRIES) {
+    portTries += 1;
+    const busy = port;
+    port += 1;
+    origin = `http://127.0.0.1:${port}`;
+    console.log(`[SEJ dev] 端口 ${busy} 已被占用，改用 ${port}`);
+    server.listen(port, '127.0.0.1');
+    return;
+  }
+  console.error(`[SEJ dev] 端口 ${port} 不可用：${e.message}（已试 ${portTries + 1} 个端口，用 --port 或 SEJ_DEV_PORT 指定）`);
+  watcher.close();
+  process.exit(1);
 });
+
+server.listen(port, '127.0.0.1');
 
 function shutdown() {
   watcher.close();
