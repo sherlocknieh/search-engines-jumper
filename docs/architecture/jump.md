@@ -9,7 +9,8 @@
 - Canvas 文档：`core/canvasSelection.js` 适配腾讯文档 Doc——正文画在分页 canvas 上，
   `window.getSelection()` 始终为空；经 `unsafeWindow.pad.editor.selection` 的 GCP 范围读文字，
   用 `getViewSelection()` + 整篇文档渲染面矩形生成 Selection 替身：`getRangeAt` 供浮层跟随、
-  `cloneRange` 返回 null 让复制退回纯文本；内部字段缺失或站点改版时回退原生选区
+  `cloneRange` 返回 null 让复制退回纯文本；正文选区按「输入框内划词」处理，
+  只在 `selectSearchInInput` 开启时接管，内部字段缺失或站点改版时回退原生选区
 - 关键词来源：`core/jump.js` 的 `resolveBarKeyword` 按「上下文命中 → 选区 → 站点搜索框」取；
   长按常发生在划词条已挂载之后，不能沿用挂载时定下的来源，否则搜图链接里没有图片地址
 - 划词时机：`core/selectionGesture.js` 记录左键是否按住，拖动过程中不弹条，松手后才显示

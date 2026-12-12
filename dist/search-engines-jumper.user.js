@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name            Search Engines Jumper
 // @namespace       https://github.com/sherlocknieh/
-// @version         2026.12.12.2154
+// @version         2026.12.12.2155
 // @author          sherlocknieh & MUTED64 & iqxin & 锐经 & NLF(初始作者)
 // @description     多引擎快捷跳转 + 划词搜索 + 右键搜图 + 链接标题复制
 // @description:en  Quick multi-engines jump, selection search, right-click image search, and link title copy.
@@ -7464,8 +7464,10 @@
 		return Boolean(selection.toString().trim());
 	}
 	function getSelectionInfo({ includeInput = false, doc = document } = {}) {
-		const canvas = readCanvasSelection({ doc });
-		if (canvas) return canvas;
+		if (includeInput) {
+			const canvas = readCanvasSelection({ doc });
+			if (canvas) return canvas;
+		}
 		const active = doc.activeElement;
 		if (isEditableElement(active)) {
 			if (!includeInput) return {

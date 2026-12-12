@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { readCanvasSelection } from '../src/core/canvasSelection.js';
+import { getSelectedText } from '../src/core/selection.js';
+import { __setUnsafeWindow } from './stubs/gm.js';
 
 function point(x, y, docWidth = 800) {
   return {
@@ -125,5 +127,16 @@ describe('readCanvasSelection', () => {
       width: 0,
       height: 0,
     });
+  });
+});
+
+describe('Canvas 正文选区按输入框内划词处理', () => {
+  afterEach(() => __setUnsafeWindow(undefined));
+
+  it('关闭时忽略，开启时读取腾讯文档正文选区', () => {
+    const fakeDoc = page(editor());
+    __setUnsafeWindow(fakeDoc.win);
+    expect(getSelectedText({ doc: fakeDoc })).toBe('');
+    expect(getSelectedText({ includeInput: true, doc: fakeDoc })).toBe('课程报告');
   });
 });

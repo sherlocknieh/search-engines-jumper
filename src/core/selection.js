@@ -108,13 +108,15 @@ export function selectElementText(el) {
  *
  * 输入框内的选区默认忽略；Shadow DOM 内的选区回退到真实选区，
  * 否则 caller 只能拿到被钳制、矩形为零的文档选区。
- * Canvas 文档（腾讯文档）的正文不在 DOM 里，先交给站点适配器。
+ * Canvas 文档（腾讯文档）的正文按输入框内划词处理，只在开启该设置时接管。
  * @param {{includeInput?: boolean, doc?: Document}} [options]
  * @returns {{text: string, selection: Selection | null}}
  */
 export function getSelectionInfo({ includeInput = false, doc = document } = {}) {
-  const canvas = readCanvasSelection({ doc });
-  if (canvas) return canvas;
+  if (includeInput) {
+    const canvas = readCanvasSelection({ doc });
+    if (canvas) return canvas;
+  }
 
   const active = doc.activeElement;
   if (isEditableElement(active)) {

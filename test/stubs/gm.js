@@ -15,8 +15,12 @@ export const GM_addStyle = () => document.createElement('style');
 export const GM_openInTab = () => ({ close() {} });
 export const GM_xmlhttpRequest = () => {};
 export const GM_registerMenuCommand = () => {};
-// 测试里由用例直接给 readCanvasSelection 传 win，不需要真实的页面上下文
-export const unsafeWindow = undefined;
+// 默认没有页面上下文；需要测 Canvas 适配的用例用 setter 临时注入
+export let unsafeWindow = undefined;
+
+export function __setUnsafeWindow(value) {
+  unsafeWindow = value;
+}
 
 export function __resetGmStore() {
   store.clear();
