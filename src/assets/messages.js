@@ -17,7 +17,6 @@ export const messages = {
     'common.undo': '撤销',
 
     'menu.settings': '设置菜单',
-    'menu.settingsDev': '设置菜单（开发版）',
 
     'settings.title': '搜索跳转设置',
     'settings.close': '关闭',
@@ -200,7 +199,6 @@ export const messages = {
     'common.undo': 'Undo',
 
     'menu.settings': 'Settings',
-    'menu.settingsDev': 'Settings (dev)',
 
     'settings.title': 'Search Jump Settings',
     'settings.close': 'Close',

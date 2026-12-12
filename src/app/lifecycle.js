@@ -22,7 +22,7 @@ let floatApp = null;
 /**
  * 判断当前脚本实例是否已经挂载。
  *
- * 只检查自己的 HOST_ID，因此开发版和正式版可以同时运行、互不影响。
+ * 只检查自己的 HOST_ID；同一页面重复执行时会命中同一宿主，不会重复挂载。
  */
 export function isRunning() {
   return Boolean(document.getElementById(HOST_ID));

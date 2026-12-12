@@ -1,9 +1,8 @@
 // 脚本元数据：构建与调试共用这一份，改完不需要碰 .dev/。
 // version 由 .dev/version.txt 维护，不要写在这里。
 export default {
+  // 调试版与正式版共用 @name，脚本管理器视为同一脚本，安装调试版会顶掉正式版
   name: 'Search Engines Jumper',
-  // 调试构建用 server: 前缀，与正式版各占一个安装位、可共存
-  devName: 'server:Search Engines Jumper',
   namespace: 'https://github.com/sherlocknieh/',
   description: '多引擎快捷跳转 + 划词搜索 + 右键搜图 + 链接标题复制',
   descriptionEn:

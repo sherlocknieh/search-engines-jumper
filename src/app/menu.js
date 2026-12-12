@@ -1,5 +1,4 @@
 import { GM_registerMenuCommand } from '$';
-import { INSTANCE_ROLE } from '../core/shadowDom.js';
 import { openSettingPanel } from '../stores/ui.js';
 import { t } from '../assets/i18n.js';
 
@@ -34,7 +33,7 @@ export function registerMenu(beforeOpen) {
   }
 
   try {
-    register(t(INSTANCE_ROLE === 'dev' ? 'menu.settingsDev' : 'menu.settings'), () => {
+    register(t('menu.settings'), () => {
       beforeOpen?.();
       openSettingPanel();
     });

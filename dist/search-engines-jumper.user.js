@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name            Search Engines Jumper
 // @namespace       https://github.com/sherlocknieh/
-// @version         2026.12.12.2150
+// @version         2026.12.12.2154
 // @author          sherlocknieh & MUTED64 & iqxin & 锐经 & NLF(初始作者)
 // @description     多引擎快捷跳转 + 划词搜索 + 右键搜图 + 链接标题复制
 // @description:en  Quick multi-engines jump, selection search, right-click image search, and link title copy.
@@ -5564,7 +5564,6 @@
 			"common.hide": "隐藏",
 			"common.undo": "撤销",
 			"menu.settings": "设置菜单",
-			"menu.settingsDev": "设置菜单（开发版）",
 			"settings.title": "搜索跳转设置",
 			"settings.close": "关闭",
 			"settings.options": "选项",
@@ -5732,7 +5731,6 @@
 			"common.hide": "Hide",
 			"common.undo": "Undo",
 			"menu.settings": "Settings",
-			"menu.settingsDev": "Settings (dev)",
 			"settings.title": "Search Jump Settings",
 			"settings.close": "Close",
 			"settings.options": "Options",
@@ -6461,27 +6459,16 @@
 	function resetCSPNonce() {
 		cspNonce = null;
 	}
-	var INSTANCE_ROLE = "prod";
 	var HOST_ROLE_MAIN = "main";
 	var HOST_ROLE_FLOAT = "float";
 	var HOST_ROLE_KEY = Symbol("sejHostRole");
 	var HOST_IDS = {
-		main: {
-			prod: "sej-shadow-host",
-			dev: "sej-shadow-host-dev"
-		},
-		float: {
-			prod: "sej-shadow-host-float",
-			dev: "sej-shadow-host-float-dev"
-		}
+		main: "sej-shadow-host",
+		float: "sej-shadow-host-float"
 	};
-	var HOST_ID = HOST_IDS.main[INSTANCE_ROLE];
-	HOST_IDS.float[INSTANCE_ROLE];
-	var HOST_SELECTOR = Object.values(HOST_IDS).flatMap((ids) => Object.values(ids)).map((id) => `#${id}`).join(", ");
-	var ROLE_RANK = {
-		prod: 0,
-		dev: 1
-	};
+	var HOST_ID = HOST_IDS.main;
+	HOST_IDS.float;
+	var HOST_SELECTOR = Object.values(HOST_IDS).map((id) => `#${id}`).join(", ");
 	var STACK_GAP = 8;
 	var TOAST_STACK_STEP = 43;
 	var INSTANCE_OWNER = Math.random().toString(36).slice(2);
@@ -6489,7 +6476,7 @@
 	var styleTexts = [];
 	var stackSheets = new Map();
 	function hostIdFor(role) {
-		return HOST_IDS[role]?.["prod"] ?? HOST_ID;
+		return HOST_IDS[role] ?? HOST_ID;
 	}
 	function supportsConstructableStylesheets() {
 		return typeof CSSStyleSheet !== "undefined" && typeof ShadowRoot !== "undefined" && "replaceSync" in CSSStyleSheet.prototype && "adoptedStyleSheets" in ShadowRoot.prototype;
@@ -6515,7 +6502,6 @@
 		if (existing) return existing.root;
 		const host = document.createElement("div");
 		host.id = hostIdFor(role);
-		host.dataset.sejInstance = INSTANCE_ROLE;
 		host.dataset.sejRole = role;
 		host.dataset.sejOwner = INSTANCE_OWNER;
 		const root = host.attachShadow({ mode: "open" });
@@ -6620,11 +6606,9 @@
 	function getStackOffset(role = HOST_ROLE_MAIN) {
 		const selfHost = roots.get(role)?.host;
 		if (!selfHost) return 0;
-		const selfRank = ROLE_RANK["prod"] ?? 0;
 		let offset = 0;
 		for (const host of getInstanceHosts()) {
-			if (host === selfHost) continue;
-			if ((ROLE_RANK[host.dataset.sejInstance] ?? 0) >= selfRank || !isOverlayHost(host)) continue;
+			if (host === selfHost || !isOverlayHost(host)) continue;
 			offset += renderedHeight(host) + STACK_GAP;
 		}
 		return Math.round(offset);

@@ -48,9 +48,9 @@ function renderHeader(meta) {
   ].join('\n');
 }
 
-function metadata(version, dev) {
+function metadata(version) {
   return {
-    name: dev ? project.devName : project.name,
+    name: project.name,
     namespace: project.namespace,
     version,
     author: project.author,
@@ -69,9 +69,9 @@ function metadata(version, dev) {
   };
 }
 
-// version 必须由调用方传入（正式版来自 .dev/version.txt）；
-// 传函数时每次构建都取一次，dev 的 watch 重建才能让版本号递增
-export default function userscript({ version, dev = false } = {}) {
+// version 必须由调用方传入（构建与调试都来自 .dev/version.txt）；
+// 传函数时每次构建都取一次，便于调试构建按需递增版本号
+export default function userscript({ version } = {}) {
   if (!version) throw new Error('userscript: 缺少 version');
 
   return {
@@ -105,7 +105,7 @@ export default function userscript({ version, dev = false } = {}) {
       };
     },
     generateBundle(_outputOptions, bundle) {
-      const meta = metadata(typeof version === 'function' ? version() : version, dev);
+      const meta = metadata(typeof version === 'function' ? version() : version);
       const preset = toList(meta.grant);
       // @grant none 必须单独出现，混入其它 grant 会退回沙箱，所以此时不做扫描
       const scan = !preset.includes('none');
@@ -124,7 +124,7 @@ export function buildOptions({ root, outDir, dev = false, version }) {
   return {
     root,
     configFile: false,
-    plugins: [vueStyleToShadow(), vue(), userscript({ version, dev })],
+    plugins: [vueStyleToShadow(), vue(), userscript({ version })],
     build: { outDir, ...(dev ? { watch: {} } : {}) },
   };
 }

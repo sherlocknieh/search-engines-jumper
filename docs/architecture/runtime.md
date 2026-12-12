@@ -17,9 +17,9 @@ src/main.js                 只做装配
 
 - **SPA 路由**：`app/urlChange.js` 监听 `urlchange`，规则未变且 `barMounted` 时不重建，只刷新 `settings.activeRule`。
 - **重启**：设置保存后 `SettingPanel.vue` → `lifecycle.restart()`（整棵 Vue 应用重建）。
-- **多实例**：开发版/正式版用不同 host id 共存，层叠偏移在 `core/shadowDom.js`；
-  调试脚本统一 `@name` 为 `server:Search Engines Jumper`，重复安装共用这个安装位，
-  同一角色被两个实例同时运行时，后启动的实例检测到同 id 宿主来自别的安装，直接跳过挂载。
+- **多实例**：调试版与正式版共用 `@name` / `@namespace`，管理器视为同一脚本，安装调试版会顶掉正式版；
+  同一页面重复执行（重复安装、调试加载器与安装快照）时，`core/shadowDom.js` 用宿主上的实例标记
+  检测同 id 宿主来自另一次执行，后启动的实例直接跳过挂载；层叠偏移仍保留给多实例场景。
 - **划词条独立**：`float` 宿主是独立 Vue 应用，划词/长按操作模式只影响它，站点内嵌条保持原位。
 
 ## Shadow DOM 与样式

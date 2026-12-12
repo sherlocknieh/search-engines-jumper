@@ -1,10 +1,5 @@
 import { getCSPNonce, resetCSPNonce } from './csp.js';
 
-// 开发脚本与正式版可能同时注入同一页面，用不同的宿主 id 共存。
-// VITE_SEJ_ROLE 供 `nub run dev` 的调试构建使用：那是构建版，但角色仍是 dev
-export const INSTANCE_ROLE =
-  import.meta.env.DEV || import.meta.env.VITE_SEJ_ROLE === 'dev' ? 'dev' : 'prod';
-
 /** 宿主角色：站点内嵌的跳转条（设置面板也挂在这里） */
 export const HOST_ROLE_MAIN = 'main';
 /** 宿主角色：划词条 / 图片条，独立挂载，不影响内嵌条 */
@@ -12,19 +7,18 @@ export const HOST_ROLE_FLOAT = 'float';
 /** 组件通过 provide 传入该键，让下拉面板等子组件使用所属宿主的根节点 */
 export const HOST_ROLE_KEY = Symbol('sejHostRole');
 
+// 调试版与正式版共用 @name，同一时间只会安装一份，宿主 id 不按版本分支
 const HOST_IDS = {
-  main: { prod: 'sej-shadow-host', dev: 'sej-shadow-host-dev' },
-  float: { prod: 'sej-shadow-host-float', dev: 'sej-shadow-host-float-dev' },
+  main: 'sej-shadow-host',
+  float: 'sej-shadow-host-float',
 };
 
-export const HOST_ID = HOST_IDS.main[INSTANCE_ROLE];
-export const FLOAT_HOST_ID = HOST_IDS.float[INSTANCE_ROLE];
+export const HOST_ID = HOST_IDS.main;
+export const FLOAT_HOST_ID = HOST_IDS.float;
 export const HOST_SELECTOR = Object.values(HOST_IDS)
-  .flatMap((ids) => Object.values(ids))
   .map((id) => `#${id}`)
   .join(', ');
 
-const ROLE_RANK = { prod: 0, dev: 1 };
 const STACK_GAP = 8;
 const TOAST_STACK_STEP = 43;
 
@@ -43,7 +37,7 @@ const styleTexts = [];
 const stackSheets = new Map();
 
 function hostIdFor(role) {
-  return HOST_IDS[role]?.[INSTANCE_ROLE] ?? HOST_ID;
+  return HOST_IDS[role] ?? HOST_ID;
 }
 
 function supportsConstructableStylesheets() {
@@ -86,7 +80,6 @@ export function initialize(role = HOST_ROLE_MAIN) {
 
   const host = document.createElement('div');
   host.id = hostIdFor(role);
-  host.dataset.sejInstance = INSTANCE_ROLE;
   host.dataset.sejRole = role;
   host.dataset.sejOwner = INSTANCE_OWNER;
   const root = host.attachShadow({ mode: 'open' });
@@ -107,8 +100,8 @@ export function getHost(role = HOST_ROLE_MAIN) {
 }
 
 /**
- * 页面里是否已有同一角色的宿主，且它来自另一份安装。
- * 开发版与正式版的宿主 id 不同，所以只有重复安装同一版本时才会命中。
+ * 页面里是否已有同一角色的宿主，且它来自另一次脚本执行。
+ * 重复安装同一脚本、或调试加载器与安装快照同时执行时命中，后者不再重复挂载。
  */
 export function hasForeignHost(role = HOST_ROLE_MAIN) {
   const existing = document.getElementById(hostIdFor(role));
@@ -235,17 +228,14 @@ function renderedHeight(host) {
   return container ? container.getBoundingClientRect().height : 0;
 }
 
-// 正式版排在开发版之前，靠后的实例为前面的浮层让出竖直空间。
+// 同一页面出现多个实例时，靠后的实例为前面的浮层让出竖直空间。
 // 浮层条可能与另一实例的任意浮层（内嵌条被站点固定时也是浮层）重叠，按宿主全体计算。
 export function getStackOffset(role = HOST_ROLE_MAIN) {
   const selfHost = roots.get(role)?.host;
   if (!selfHost) return 0;
-  const selfRank = ROLE_RANK[INSTANCE_ROLE] ?? 0;
   let offset = 0;
   for (const host of getInstanceHosts()) {
-    if (host === selfHost) continue;
-    const rank = ROLE_RANK[host.dataset.sejInstance] ?? 0;
-    if (rank >= selfRank || !isOverlayHost(host)) continue;
+    if (host === selfHost || !isOverlayHost(host)) continue;
     offset += renderedHeight(host) + STACK_GAP;
   }
   return Math.round(offset);

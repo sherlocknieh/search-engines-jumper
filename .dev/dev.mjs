@@ -5,7 +5,7 @@
  * 页面不加载任何外部脚本，因此严格 CSP 的站点也能调试，也不依赖 Vite dev server。
  * 脚本只在页面加载时取一次产物、不轮询，改完代码手动刷新。
  *
- * 构建时注入 VITE_SEJ_ROLE=dev，让实例角色落到 dev，宿主 id 与正式版互不冲突。
+ * 调试产物与正式版共用 @name，安装调试版会顶掉正式版，属预期取舍。
  */
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
@@ -51,9 +51,8 @@ function openInBrowser(url) {
 
 /**
  * watch 构建自包含产物，页面侧的脚本管理器负责取最新一份。
- * 调试版用 server: 前缀，并把实例角色固定为 dev，宿主 id 与正式版互不冲突。
+ * 调试版与正式版同名，安装调试版会顶掉正式版。
  */
-process.env.VITE_SEJ_ROLE = 'dev';
 const watcher = await build(
   buildOptions({
     root,
@@ -142,7 +141,7 @@ const installHtml = `<!DOCTYPE html>
   </head>
   <body>
     <h1>${project.name} 调试脚本</h1>
-    <p>点击安装 <a href="/install.user.js">install.user.js</a>（脚本名为 ${project.devName}，与正式版共存）。</p>
+    <p>点击安装 <a href="/install.user.js">install.user.js</a>（与正式版同名，安装后会顶掉正式版）。</p>
     <p>安装后每次打开/刷新页面都会拉取最新构建产物；改完代码手动刷新即可。</p>
   </body>
 </html>`;
@@ -174,7 +173,7 @@ const server = createServer(async (req, res) => {
     if (pathname === '/install.user.js') {
       const text = await readBundle();
       res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8' });
-      // 构建时已写入调试用的 @name，这里只需拼上加载器
+      // 产物已带正式 @name，这里只需拼上加载器
       res.end(`${text}\n\n${loaderSource()}`);
       return;
     }
