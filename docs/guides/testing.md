@@ -2,7 +2,7 @@
 
 ## 测试索引（`test/`，纯 JS）
 
-`applyRule` `configMerge` `configSchema` `csp` `darkMode` `dragGeometry` `dragGhost` `dragOrder` `dropListPlacement`
+`applyRule` `canvasSelection` `configMerge` `configSchema` `csp` `darkMode` `dragGeometry` `dragGhost` `dragOrder` `dropListPlacement`
 `engineUrl` `eventIsolation` `favicon` `floatPlacement` `imageSearch` `contextAction` `linkAction` `jump` `matchRule` `performJump` `selection` `sharedPointer`
 `selectionGesture` `shadowDom` `storage` `storageBackend` `ui` `urlChange` `useAutoSave` `useEngineIconPreview` `useEngineIcons`
 `useBarViewport` `useModalA11y` `vueStyleToShadow` `jumpBarComposables` `settingPanelComposables`

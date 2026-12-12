@@ -10,6 +10,7 @@
  */
 
 import { HOST_SELECTOR } from './shadowDom.js';
+import { readCanvasSelection } from './canvasSelection.js';
 
 /** 输入框/可编辑区域：其中的选区默认不参与划词搜索 */
 export function isEditableElement(el) {
@@ -107,10 +108,14 @@ export function selectElementText(el) {
  *
  * 输入框内的选区默认忽略；Shadow DOM 内的选区回退到真实选区，
  * 否则 caller 只能拿到被钳制、矩形为零的文档选区。
+ * Canvas 文档（腾讯文档）的正文不在 DOM 里，先交给站点适配器。
  * @param {{includeInput?: boolean, doc?: Document}} [options]
  * @returns {{text: string, selection: Selection | null}}
  */
 export function getSelectionInfo({ includeInput = false, doc = document } = {}) {
+  const canvas = readCanvasSelection({ doc });
+  if (canvas) return canvas;
+
   const active = doc.activeElement;
   if (isEditableElement(active)) {
     if (!includeInput) return { text: '', selection: null };
@@ -156,6 +161,8 @@ export function getSelectedText(options) {
  *   {text: string, range: Range} | null}
  */
 export function getEditableSelection({ doc = document, only = null } = {}) {
+  // Canvas 文档的正文选区不在 DOM 里，没有可删除的 Range，不能出现「剪切」
+  if (readCanvasSelection({ doc })) return null;
   const active = doc?.activeElement;
   if (!isEditableElement(active)) return null;
   if (only && active !== only && !only.contains?.(active)) return null;

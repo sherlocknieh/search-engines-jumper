@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name            Search Engines Jumper
 // @namespace       https://github.com/sherlocknieh/
-// @version         2026.12.08.2342
+// @version         2026.12.12.2150
 // @author          sherlocknieh & MUTED64 & iqxin & 锐经 & NLF(初始作者)
 // @description     多引擎快捷跳转 + 划词搜索 + 右键搜图 + 链接标题复制
 // @description:en  Quick multi-engines jump, selection search, right-click image search, and link title copy.
@@ -24,6 +24,7 @@
 // @grant           GM_removeValueChangeListener
 // @grant           GM_setValue
 // @grant           GM_xmlhttpRequest
+// @grant           unsafeWindow
 // @grant           window.onurlchange
 // @noframes
 // ==/UserScript==
@@ -47,6 +48,7 @@
 	var gmRegisterMenuCommand = typeof GM_registerMenuCommand === "undefined" ? void 0 : GM_registerMenuCommand;
 	var gmGetValue = typeof GM_getValue === "undefined" ? void 0 : GM_getValue;
 	var gmSetValue = typeof GM_setValue === "undefined" ? void 0 : GM_setValue;
+	var gmUnsafeWindow = typeof unsafeWindow === "undefined" ? void 0 : unsafeWindow;
 	var LOCAL_PREFIX = "sej:storage:";
 	var TS_SUFFIX = ":updatedAt";
 	var PROBE_KEY = "sej:probe:" + Date.now();
@@ -7261,6 +7263,162 @@
 		} catch (e) {}
 		return copyWithTextarea(value);
 	}
+	var CANVAS_DOC_HOSTS = new Set(["docs.qq.com", "doc.weixin.qq.com"]);
+	var EMPTY_RECT = {
+		left: 0,
+		top: 0,
+		right: 0,
+		bottom: 0,
+		width: 0,
+		height: 0
+	};
+	function pageWindow() {
+		if (typeof gmUnsafeWindow !== "undefined" && gmUnsafeWindow) try {
+			return gmUnsafeWindow.wrappedJSObject || gmUnsafeWindow;
+		} catch (e) {
+			return gmUnsafeWindow;
+		}
+		return typeof window !== "undefined" ? window : null;
+	}
+	function meloEditor(win) {
+		try {
+			const host = win?.location?.hostname;
+			if (!host || !CANVAS_DOC_HOSTS.has(host)) return null;
+			const editor = win?.pad?.editor;
+			return editor?.isMeloEditor && editor.selection ? editor : null;
+		} catch (e) {
+			return null;
+		}
+	}
+	function isCanvasEditorFocused(doc) {
+		const active = doc?.activeElement;
+		if (!active) return true;
+		if (active.id === "melo-hidden-editor" || active.closest?.(".hidden-editor")) return true;
+		if (active.isContentEditable) return false;
+		const tag = active.tagName;
+		return tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT";
+	}
+	function selectionCore(editor) {
+		return editor.selection.getCoreRange?.() ?? editor.selection._coreRange ?? null;
+	}
+	function selectedText(editor, gcp) {
+		try {
+			const raw = (selectionCore(editor)?.dataStream?.getTextStream?.())?.readText?.(gcp.gcpBegin, gcp.len);
+			if (typeof raw !== "string") return "";
+			return raw.replace(/\r\n?/g, "\n").replace(/\f/g, "\n").replace(/\u200b/g, "").replace(/^\n+|\n+$/g, "");
+		} catch (e) {
+			return "";
+		}
+	}
+	function documentSurfaceRect(editor, doc) {
+		try {
+			const rect = editor._view?.surfaceDom?.getBoundingClientRect?.();
+			if (rect && rect.width > 1 && rect.height > 1) return rect;
+		} catch (e) {}
+		try {
+			const rect = (doc?.getElementById?.("zoomable-content-canvas"))?.getBoundingClientRect?.();
+			if (rect && rect.width > 1 && rect.height > 1) return rect;
+		} catch (e) {}
+		return null;
+	}
+	function documentPadding(editor) {
+		try {
+			return editor._view?.getPadding?.() ?? {
+				top: 0,
+				left: 0,
+				right: 0,
+				bottom: 0
+			};
+		} catch (e) {
+			return {
+				top: 0,
+				left: 0,
+				right: 0,
+				bottom: 0
+			};
+		}
+	}
+	function pointRect(point, surface, padding) {
+		const offset = point?.getDocumentOffset?.();
+		if (!offset) return null;
+		const contentWidth = surface.width - padding.left - padding.right;
+		const docWidth = Number(offset.docWidth);
+		const scale = docWidth > 0 && contentWidth > 0 ? contentWidth / docWidth : 1;
+		const height = Math.max(1, Number(point.caretHeight?.()) || 1) * scale;
+		const left = surface.left + padding.left * scale + (Number(offset.x) || 0) * scale;
+		const top = surface.top + padding.top * scale + (Number(offset.y) || 0) * scale;
+		return {
+			left,
+			top,
+			right: left,
+			bottom: top + height,
+			width: 0,
+			height
+		};
+	}
+	function selectionRect(editor, doc) {
+		try {
+			const surface = documentSurfaceRect(editor, doc);
+			if (!surface) return null;
+			const padding = documentPadding(editor);
+			const viewInfo = editor._view?.getViewSelection?.();
+			const start = pointRect(viewInfo?.archor ?? viewInfo?.anchor, surface, padding);
+			const end = pointRect(viewInfo?.focus, surface, padding);
+			if (start && end && Math.abs(start.top - end.top) < 1) {
+				const left = Math.min(start.left, end.left);
+				const right = Math.max(start.left, end.left);
+				return {
+					left,
+					top: start.top,
+					right,
+					bottom: start.bottom,
+					width: right - left,
+					height: start.height
+				};
+			}
+			if (start) {
+				const right = Math.max(start.left, surface.right - padding.right);
+				return {
+					...start,
+					right,
+					width: right - start.left
+				};
+			}
+			return end;
+		} catch (e) {
+			return null;
+		}
+	}
+	function selectionProxy(editor, doc, text) {
+		const range = {
+			cloneRange: () => null,
+			getBoundingClientRect: () => selectionRect(editor, doc) || EMPTY_RECT
+		};
+		return {
+			isCollapsed: false,
+			rangeCount: 1,
+			toString: () => text,
+			getRangeAt: (index = 0) => index === 0 ? range : null
+		};
+	}
+	function readCanvasSelection({ doc = document, win = pageWindow() } = {}) {
+		const editor = meloEditor(win);
+		if (!editor || !isCanvasEditorFocused(doc)) return null;
+		let gcp;
+		try {
+			if (editor.selection.isCollapse?.()) return null;
+			gcp = editor.selection.gcpRange ?? selectionCore(editor)?.gcpRange?.();
+		} catch (e) {
+			return null;
+		}
+		if (!gcp || !(Number(gcp.len) > 0)) return null;
+		const text = selectedText(editor, gcp);
+		if (!text) return null;
+		return {
+			text,
+			selection: selectionProxy(editor, doc, text)
+		};
+	}
 	function isEditableElement(el) {
 		if (!el || el.nodeType !== 1) return false;
 		if (el.isContentEditable) return true;
@@ -7322,6 +7480,8 @@
 		return Boolean(selection.toString().trim());
 	}
 	function getSelectionInfo({ includeInput = false, doc = document } = {}) {
+		const canvas = readCanvasSelection({ doc });
+		if (canvas) return canvas;
 		const active = doc.activeElement;
 		if (isEditableElement(active)) {
 			if (!includeInput) return {
@@ -7367,6 +7527,7 @@
 		return getSelectionInfo(options).text;
 	}
 	function getEditableSelection({ doc = document, only = null } = {}) {
+		if (readCanvasSelection({ doc })) return null;
 		const active = doc?.activeElement;
 		if (!isEditableElement(active)) return null;
 		if (only && active !== only && !only.contains?.(active)) return null;

@@ -27,6 +27,7 @@ export default [
         GM_xmlhttpRequest: 'readonly',
         GM_openInTab: 'readonly',
         GM_registerMenuCommand: 'readonly',
+        unsafeWindow: 'readonly',
       },
     },
     rules: {

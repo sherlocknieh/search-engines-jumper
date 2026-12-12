@@ -14,6 +14,8 @@ const gmRegisterMenuCommand =
 const gmGetValue = typeof GM_getValue === 'undefined' ? undefined : GM_getValue;
 const gmSetValue = typeof GM_setValue === 'undefined' ? undefined : GM_setValue;
 const gmDeleteValue = typeof GM_deleteValue === 'undefined' ? undefined : GM_deleteValue;
+// 页面真实 window：Canvas 文档的选区对象只存在于站点自己的上下文里
+const gmUnsafeWindow = typeof unsafeWindow === 'undefined' ? undefined : unsafeWindow;
 
 export {
   gmAddStyle as GM_addStyle,
@@ -24,4 +26,5 @@ export {
   gmRegisterMenuCommand as GM_registerMenuCommand,
   gmSetValue as GM_setValue,
   gmXmlhttpRequest as GM_xmlhttpRequest,
+  gmUnsafeWindow as unsafeWindow,
 };

@@ -25,7 +25,7 @@
 | 改设置面板                    | `docs/architecture/settings.md` → `SettingPanel.vue` → `useSettings*` / `components/styles/*.css`                            |
 | 改配置格式/导入导出           | `docs/architecture/settings.md` → `core/configSchema.js` → `configData.js` → `useConfigIO.js` → `configMerge.js`             |
 | 改存储/同步                   | `docs/architecture/settings.md` → `core/storage.js` → `storageBackend.js` → `app/settingsSync.js`                            |
-| 改跳转/取词/复制              | `docs/architecture/jump.md` → `core/jump.js` → `core/selection.js` / `core/clipboard.js` → `JumpBar.getCurrentKeyword`       |
+| 改跳转/取词/复制              | `docs/architecture/jump.md` → `core/jump.js` → `core/selection.js` / `core/canvasSelection.js` / `core/clipboard.js` → `JumpBar.getCurrentKeyword` |
 | 改长按/右键操作               | `docs/architecture/context-actions.md` → `app/contextMenu.js` → `core/contextAction.js` → `imageSearch.js` / `linkAction.js` |
 | 加站点适配                    | `docs/architecture/integrations.md` → `data/sites/<站名>.js`（照抄 `bing.js`/`zhihu.js`）→ `core/applyRule.js`               |
 | 改引擎链接解析                | `docs/architecture/integrations.md` → `core/engineUrl.js` → `EngineEditDialog.vue` → `test/engineUrl.test.js`                |

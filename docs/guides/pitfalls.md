@@ -28,6 +28,9 @@
   `pointercancel`/`touchend` 时按当前选区补判一次，只靠「松手后的 selectionchange」在手机上永远等不到
 - 站点用 `user-select: none` 禁止选字时（如 sex.com 的 `select-none md:select-auto`，窄视口整体不可选），
   浏览器压根不产生选区，脚本只能读到空文本；这类「划词没反应」先查目标元素的 `user-select` 计算值
+- Canvas 渲染的文档站（腾讯文档 Doc）正文不在 DOM 里：`window.getSelection()` 始终为空，
+  隐藏 contenteditable 也不含正文；只能读站点内部选区对象（`pad.editor.selection` 的 GCP 范围），
+  见 `core/canvasSelection.js`。不要给这类站点加 DOM 选区兜底，读不到就是读不到
 - 评论类组件把正文放进多层 open Shadow DOM 时（B站新版评论区 `bili-comments`），浏览器会把文档级
   Selection 钳制到宿主外层：`isCollapsed` 为 `true`、`getRangeAt(0)` 矩形归零，但 `toString()` 仍有文字。
   取词与定位统一走 `selection.js` 的 `getSelectionInfo`：折叠但有文字时回退到 `ShadowRoot.getSelection()`
